@@ -1,0 +1,331 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 3 - Dynamo Power Station</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071522;color:#eaf7ff;font-family:Arial,sans-serif}
+header{padding:18px 5%;background:#102c40;border-bottom:2px solid #21d6d0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header h1{margin:0;color:#54e7dc;font-size:23px}
+.hud{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:15px}
+.hud div{background:#15344a;border:1px solid #286078;border-radius:10px;padding:12px 20px}
+main{max-width:1050px;margin:auto;padding:15px}
+.progress{display:flex;gap:8px;margin-bottom:16px}
+.progress div{flex:1;text-align:center;background:#153047;padding:12px 4px;border-radius:9px;color:#aac4d5;font-size:13px}
+.progress .active{background:#087f89;color:white}
+.panel{background:linear-gradient(145deg,#142e42,#0a1c2b);border:1px solid #31566d;border-radius:17px;padding:22px;min-height:490px}
+h2{color:#52e6dc}
+p{line-height:1.6;color:#c4d8e5}
+button{background:#078d9a;color:white;border:0;padding:12px 18px;margin:6px;border-radius:8px;font-weight:bold;cursor:pointer}
+button:hover{background:#10b7b6}
+button:disabled{opacity:.4;cursor:not-allowed}
+canvas{display:block;width:100%;max-width:850px;background:#081c2a;border:2px solid #316078;border-radius:12px;margin:15px auto}
+.controls{text-align:center}
+.meter{height:18px;background:#294455;border-radius:20px;overflow:hidden;margin:15px 0}
+.meter span{display:block;height:100%;width:0;background:#41e2b4;transition:width .2s}
+.reading{font-size:34px;color:#53ebc5;font-weight:bold;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tile{background:#18374c;border:1px solid #38627b;padding:20px;border-radius:12px;text-align:center}
+.tile.connected{background:#075d57;border-color:#3ee0ad}
+.feedback{text-align:center;min-height:28px;color:#54e8bb;font-weight:bold;margin:15px}
+footer{text-align:center;color:#88a6ba;padding:25px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.panel{padding:13px}header h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header>
+<h1>⚡ DYNAMO POWER STATION</h1>
+<span>LEVEL 3 • ENERGY RESTORATION</span>
+</header>
+
+<div class="hud">
+<div>⭐ Score: <b id="score">0</b></div>
+<div>🎯 Phase: <b id="phase">1 / 4</b></div>
+<div>🔋 Energy: <b id="energy">100</b>%</div>
+</div>
+
+<main>
+<div class="progress">
+<div id="tab0" class="active">01<br>EXPLORER</div>
+<div id="tab1">02<br>CIRCUITS</div>
+<div id="tab2">03<br>VOLTAGE</div>
+<div id="tab3">04<br>RESCUE</div>
+</div>
+<section class="panel" id="game"></section>
+</main>
+<footer>POWER STATION • ENGINEERING ADVENTURE</footer>
+
+<script>
+let current=0,score=0,energy=100;
+let animation=null,keys={},player=null,blocks=[],cells=[];
+let collected=0,connections=[],voltage=0,rescueStep=0;
+const game=document.getElementById("game");
+
+function hud(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("phase").textContent=(current+1)+" / 4";
+ document.getElementById("energy").textContent=energy;
+ for(let i=0;i<4;i++)document.getElementById("tab"+i).classList.toggle("active",i===current);
+}
+function stopGame(){if(animation)cancelAnimationFrame(animation);animation=null;}
+function next(){
+ stopGame();current++;hud();show();
+}
+function show(){
+ hud();
+ if(current===0)explorer();
+ else if(current===1)circuits();
+ else if(current===2)voltagePhase();
+ else if(current===3)rescue();
+ else finish();
+}
+
+// PHASE 1: POWER PLANT EXPLORER
+function explorer(){
+ game.innerHTML=`
+ <h2>Phase 1: Power Plant Explorer</h2>
+ <p>Explore the station and collect five glowing energy cells.
+ Move with the arrow keys or A/D. Jump with Space or Arrow Up.
+ Avoid the moving electrical hazards and reach the exit.</p>
+ <canvas id="world" width="850" height="360"></canvas>
+ <div class="controls">
+ <button onclick="moveKey('left')">◀ LEFT</button>
+ <button onclick="moveKey('jump')">⬆ JUMP</button>
+ <button onclick="moveKey('right')">RIGHT ▶</button>
+ </div>
+ <div class="feedback" id="exploreFeedback">Energy cells collected: 0 / 5</div>
+ `;
+ const c=document.getElementById("world"),ctx=c.getContext("2d");
+ player={x:35,y:275,vx:0,vy:0,on:false};
+ blocks=[{x:0,y:325,w:850,h:35},{x:155,y:270,w:115,h:15},{x:340,y:220,w:120,h:15},{x:535,y:265,w:120,h:15}];
+ cells=[{x:205,y:240},{x:390,y:190},{x:585,y:235},{x:710,y:290},{x:470,y:290}];
+ collected=0;
+ let hazards=[{x:300,y:306,d:1},{x:650,y:306,d:-1}];
+ const pressed={};
+ function draw(){
+  if(current!==0)return;
+  ctx.clearRect(0,0,850,360);
+  ctx.fillStyle="#0b2638";ctx.fillRect(0,0,850,360);
+  ctx.fillStyle="#17445a";
+  for(let x=20;x<850;x+=90)ctx.fillRect(x,45,35,120);
+  ctx.fillStyle="#23647a";
+  for(const b of blocks)ctx.fillRect(b.x,b.y,b.w,b.h);
+  ctx.fillStyle="#52e9d4";
+  cells.forEach((p,i)=>{if(p){ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill()}});
+  ctx.fillStyle="#ffad49";
+  hazards.forEach(h=>{ctx.fillRect(h.x,h.y,24,18);h.x+=h.d*1.3;if(h.x<270||h.x>730)h.d*=-1});
+  ctx.fillStyle="#58e5a9";ctx.fillRect(800,280,25,45);
+  ctx.fillStyle="#f7f9ff";ctx.fillRect(player.x,player.y,25,42);
+  ctx.fillStyle="#55e5d9";ctx.fillRect(player.x+5,player.y+7,15,8);
+  player.vx=(pressed.left?-3.5:0)+(pressed.right?3.5:0);
+  player.x=Math.max(0,Math.min(820,player.x+player.vx));
+  player.vy+=.48;player.y+=player.vy;player.on=false;
+  for(const b of blocks){
+   if(player.x+25>b.x&&player.x<b.x+b.w&&player.y+42>=b.y&&player.y+42<=b.y+18&&player.vy>=0){
+    player.y=b.y-42;player.vy=0;player.on=true;
+   }
+  }
+  if(player.y>360){player.x=35;player.y=270;player.vy=0}
+  cells.forEach((p,i)=>{
+   if(p&&Math.abs(player.x+12-p.x)<20&&Math.abs(player.y+20-p.y)<25){
+    cells[i]=null;collected++;score+=20;
+    document.getElementById("exploreFeedback").textContent="Energy cells collected: "+collected+" / 5";
+   }
+  });
+  if(player.x>790&&collected>=5){
+   stopGame();score+=100;
+   document.getElementById("exploreFeedback").textContent="Power cells secured! Station entrance unlocked.";
+   setTimeout(next,1200);return;
+  }
+  animation=requestAnimationFrame(draw);
+ }
+ function keydown(e){
+  let k=e.key.toLowerCase();
+  if(["arrowleft","arrowright","arrowup"," "].includes(k))e.preventDefault();
+  if(k==="arrowleft"||k==="a")pressed.left=true;
+  if(k==="arrowright"||k==="d")pressed.right=true;
+  if((k==="arrowup"||k===" "||k==="w")&&player.on)player.vy=-10;
+ }
+ function keyup(e){
+  let k=e.key.toLowerCase();
+  if(k==="arrowleft"||k==="a")pressed.left=false;
+  if(k==="arrowright"||k==="d")pressed.right=false;
+ }
+ window.addEventListener("keydown",keydown);
+ window.addEventListener("keyup",keyup);
+ window.addEventListener("blur",()=>{pressed.left=false;pressed.right=false});
+ window.moveKey=(k)=>{if(k==="left")pressed.left=true;if(k==="right")pressed.right=true;if(k==="jump"&&player.on)player.vy=-10;setTimeout(()=>{pressed.left=false;pressed.right=false},180)};
+ draw();
+}
+
+// PHASE 2: CIRCUIT CONNECTION
+function circuits(){
+ connections=[];
+ const labels=["Generator","Switch","Transformer","Power Grid"];
+ game.innerHTML=`
+ <h2>Phase 2: Restore the Electrical Circuit</h2>
+ <p>Connect the four power station components in the correct order.
+ Choose one component at a time. A correct connection lights up the circuit.</p>
+ <div class="grid" id="circuitGrid"></div>
+ <div class="feedback" id="circuitFeedback">Connected: 0 / 4</div>
+ `;
+ const grid=document.getElementById("circuitGrid");
+ labels.forEach((name,i)=>{
+  let tile=document.createElement("button");
+  tile.className="tile";
+  tile.style.width="100%";
+  tile.innerHTML=["⚙️","🔘","🔌","🏭"][i]+"<br>"+name;
+  tile.onclick=()=>{
+   if(connections.includes(i))return;
+   if(i===connections.length){
+    connections.push(i);tile.classList.add("connected");
+    tile.innerHTML+="<br>✓ CONNECTED";
+    score+=25;
+    document.getElementById("circuitFeedback").textContent="Connected: "+connections.length+" / 4";
+    if(connections.length===4){
+     document.getElementById("circuitFeedback").textContent="Circuit restored! Power is flowing.";
+     energy=100;hud();setTimeout(next,1300);
+    }
+   }else{
+    document.getElementById("circuitFeedback").textContent="Not the next component. Follow the power path!";
+   }
+  };
+  grid.appendChild(tile);
+ });
+}
+
+// PHASE 3: VOLTAGE CONTROL
+function voltagePhase(){
+ voltage=40;
+ let stable=0;
+ game.innerHTML=`
+ <h2>Phase 3: Voltage Control Room</h2>
+ <p>The generator is producing unstable voltage. Adjust its output and keep it between <b>110 V and 130 V</b> to stabilize the station.</p>
+ <div class="tile">
+  <div class="reading" id="voltageReading">40 V</div>
+  <div class="meter"><span id="voltageBar"></span></div>
+  <p id="stability">Stability: 0 / 5</p>
+  <button onclick="changeVoltage(-5)">− Reduce</button>
+  <button onclick="changeVoltage(5)">+ Increase</button>
+  <button onclick="holdVoltage()">Check Stability</button>
+ </div>
+ <div class="feedback" id="voltageFeedback">Adjust the generator output.</div>
+ `;
+ window.changeVoltage=(n)=>{
+  voltage=Math.max(0,Math.min(200,voltage+n));
+  document.getElementById("voltageReading").textContent=voltage+" V";
+  document.getElementById("voltageBar").style.width=(voltage/2)+"%";
+ };
+ window.holdVoltage=()=>{
+  const f=document.getElementById("voltageFeedback");
+  if(voltage>=110&&voltage<=130){
+   stable++;
+   score+=20;
+   document.getElementById("stability").textContent="Stability: "+stable+" / 5";
+   f.textContent="Stable output! Keep it in range.";
+   if(stable>=5){score+=100;setTimeout(next,1000)}
+  }else{
+   stable=0;
+   document.getElementById("stability").textContent="Stability: 0 / 5";
+   f.textContent="Voltage outside the safe range. Adjust it.";
+  }
+ };
+}
+
+// PHASE 4: POWER STATION RESCUE
+function rescue(){
+ rescueStep=0;
+ const tasks=[
+  ["⚙️","Start the main rotor","The rotor must begin turning."],
+  ["🔩","Engage the drive shaft","Connect the shaft to the generator."],
+  ["🔋","Charge the energy core","Send stored power to the core."],
+  ["⚡","Restore station power","Complete the final power-up."]
+ ];
+ game.innerHTML=`
+ <h2>Phase 4: Power Station Rescue</h2>
+ <p>The main power station is offline. Complete the four machine operations to restore electricity.</p>
+ <canvas id="core" width="800" height="260"></canvas>
+ <div class="tile">
+  <div style="font-size:40px" id="rescueIcon">⚙️</div>
+  <h3 id="rescueTitle"></h3>
+  <p id="rescueText"></p>
+  <div class="meter"><span id="rescueBar"></span></div>
+  <button onclick="rescueAction()">ACTIVATE MACHINE</button>
+ </div>
+ <div class="feedback" id="rescueFeedback">Mission ready.</div>
+ `;
+ drawCore();
+ showTask();
+}
+function drawCore(){
+ const c=document.getElementById("core"),ctx=c.getContext("2d");
+ let angle=0;
+ function frame(){
+  if(current!==3)return;
+  ctx.clearRect(0,0,800,260);
+  ctx.fillStyle="#0b2538";ctx.fillRect(0,0,800,260);
+  ctx.fillStyle="#1a5364";ctx.fillRect(90,190,620,20);
+  for(let i=0;i<3;i++){
+   let x=220+i*180;
+   ctx.save();ctx.translate(x,115);ctx.rotate(angle*(i%2?-1:1));
+   ctx.strokeStyle=i===2&&rescueStep===4?"#57f4b5":"#43b8c9";
+   ctx.lineWidth=8;ctx.beginPath();ctx.arc(0,0,48,0,Math.PI*2);ctx.stroke();
+   for(let j=0;j<8;j++){ctx.rotate(Math.PI/4);ctx.fillRect(-5,-58,10,18)}
+   ctx.restore();
+   ctx.fillStyle="#d5f7f7";ctx.beginPath();ctx.arc(x,115,12,0,Math.PI*2);ctx.fill();
+  }
+  angle+=.025;
+  animation=requestAnimationFrame(frame);
+ }
+ frame();
+}
+function showTask(){
+ const t=[
+ ["⚙️","Start the main rotor","The rotor must begin turning."],
+ ["🔩","Engage the drive shaft","Connect the shaft to the generator."],
+ ["🔋","Charge the energy core","Send stored power to the core."],
+ ["⚡","Restore station power","Complete the final power-up."]
+ ];
+ if(rescueStep>=4){
+  document.getElementById("rescueTitle").textContent="POWER RESTORED!";
+  document.getElementById("rescueText").textContent="The Dynamo Power Station is operating again!";
+  document.getElementById("rescueIcon").textContent="🌟";
+  document.getElementById("rescueBar").style.width="100%";
+  document.getElementById("rescueFeedback").textContent="Mission accomplished!";
+  return;
+ }
+ document.getElementById("rescueIcon").textContent=t[rescueStep][0];
+ document.getElementById("rescueTitle").textContent=t[rescueStep][1];
+ document.getElementById("rescueText").textContent=t[rescueStep][2];
+ document.getElementById("rescueBar").style.width=(rescueStep*25)+"%";
+}
+function rescueAction(){
+ if(rescueStep>=4)return;
+ rescueStep++;score+=50;
+ document.getElementById("rescueFeedback").textContent="Machine operation successful!";
+ showTask();
+ if(rescueStep===4){
+  energy=100;hud();
+  document.querySelector("#game .tile button").disabled=true;
+  setTimeout(()=>{stopGame();finish()},1600);
+ }
+}
+function finish(){
+ stopGame();current=4;hud();
+ game.innerHTML=`
+ <div style="text-align:center;padding:30px">
+ <div style="font-size:70px">🏆⚡</div>
+ <h2>LEVEL 3 COMPLETED!</h2>
+ <h1 class="reading">${score} POINTS</h1>
+ <p>You explored the power station, restored the circuit,
+ stabilized the voltage and brought the Dynamo Generator back online.</p>
+ <button onclick="location.reload()">PLAY AGAIN</button>
+ </div>`;
+}
+show();
+</script>
+</body>
+</html>

@@ -1,0 +1,522 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Level 4 - Quality Inspection Laboratory</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081522;color:#eef8ff;font-family:Arial,sans-serif}
+header{background:#132e43;padding:18px 5%;border-bottom:2px solid #40d9dc;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header h1{margin:0;color:#57e5df;font-size:22px}
+.hud{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:15px}
+.hud div{background:#18374d;padding:12px 20px;border-radius:9px;border:1px solid #315c73}
+main{max-width:1000px;margin:auto;padding:15px}
+.progress{display:flex;gap:7px;margin-bottom:17px}
+.progress div{flex:1;background:#19354a;text-align:center;padding:12px 3px;border-radius:8px;color:#abc4d5;font-size:12px}
+.progress .active{background:#087f8c;color:white}
+.panel{background:linear-gradient(145deg,#163348,#0b1c2a);border:1px solid #315a70;border-radius:16px;padding:22px;min-height:470px}
+h2{color:#55e4dc}
+p{color:#c6d8e5;line-height:1.6}
+button{background:#078c98;color:white;border:0;padding:12px 17px;margin:6px;border-radius:8px;cursor:pointer;font-weight:bold}
+button:hover{background:#10b5b7}
+canvas{width:100%;max-width:850px;display:block;margin:15px auto;background:#091d2b;border:2px solid #315a70;border-radius:12px}
+.center{text-align:center}
+.measure{font-size:36px;color:#57edc1;font-weight:bold}
+.box{background:#193b50;border:1px solid #39647a;border-radius:12px;padding:17px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.feedback{min-height:30px;text-align:center;color:#5ce8bd;font-weight:bold;margin:15px}
+.meter{height:15px;background:#29495c;border-radius:20px;overflow:hidden;margin:15px 0}
+.meter span{display:block;height:100%;width:0;background:#4de5b5}
+footer{text-align:center;padding:25px;color:#88a9ba}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<header>
+<h1>🔬 QUALITY INSPECTION LAB</h1>
+<span>LEVEL 4 • PRECISION CONTROL</span>
+</header>
+
+<div class="hud">
+<div>⭐ Score: <b id="score">0</b></div>
+<div>🎯 Phase: <b id="phase">1 / 4</b></div>
+<div>📦 Inspected: <b id="inspected">0</b></div>
+</div>
+
+<main>
+<div class="progress">
+<div id="tab0" class="active">01<br>CONVEYOR</div>
+<div id="tab1">02<br>SCANNER</div>
+<div id="tab2">03<br>DETECTIVE</div>
+<div id="tab3">04<br>MASTER TEST</div>
+</div>
+<section class="panel" id="game"></section>
+</main>
+<footer>DYNAMO MICROMETER • QUALITY INSPECTION LABORATORY</footer>
+
+<script>
+let phase=0,score=0,inspected=0,animation=null;
+const game=document.getElementById("game");
+
+function hud(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("phase").textContent=(phase+1)+" / 4";
+ document.getElementById("inspected").textContent=inspected;
+ for(let i=0;i<4;i++)document.getElementById("tab"+i).classList.toggle("active",i===phase);
+}
+function stop(){if(animation)cancelAnimationFrame(animation);animation=null}
+function next(){stop();phase++;hud();show()}
+function show(){
+ hud();
+ if(phase===0)conveyor();
+ if(phase===1)scanner();
+ if(phase===2)detective();
+ if(phase===3)master();
+ if(phase>=4)finish();
+}
+
+// PHASE 1: CONVEYOR INSPECTION
+
+function conveyor() {
+ let checked = 0;
+ let answered = false;
+
+ const parts = [
+  {
+   name: "Rotor Shaft",
+   quality: true,
+   reason: "The shaft is straight and its surface is smooth."
+  },
+  {
+   name: "Damaged Bearing",
+   quality: false,
+   reason: "The bearing has visible scratches and surface damage."
+  },
+  {
+   name: "Generator Pin",
+   quality: true,
+   reason: "The pin is straight and has no visible damage."
+  },
+  {
+   name: "Bent Coupling",
+   quality: false,
+   reason: "The coupling sections are visibly misaligned."
+  }
+ ];
+
+ game.innerHTML = `
+  <h2>Phase 1: Inspection Conveyor</h2>
+  <p>Inspect each component carefully. Look at its shape and surface before choosing its quality lane.</p>
+
+  <canvas id="belt" width="820" height="260"
+   style="width:100%;max-width:820px;border-radius:12px;"></canvas>
+
+  <div class="box center">
+   <h3 id="partName">Rotor Shaft</h3>
+   <p id="partNumber">Component 1 of 4</p>
+   <p id="inspectionHint">Look closely at the component in the inspection zone.</p>
+
+   <button id="passBtn" onclick="beltAnswer(true)">✓ PASS</button>
+   <button id="rejectBtn" onclick="beltAnswer(false)">✕ REJECT</button>
+
+   <div class="feedback" id="beltFeedback">
+    Inspect the component and choose its quality lane.
+   </div>
+  </div>
+ `;
+
+ const canvas = document.getElementById("belt");
+ const ctx = canvas.getContext("2d");
+
+ let offset = 0;
+
+ function drawMetal(x, y, w, h) {
+  const gradient = ctx.createLinearGradient(x, y, x, y + h);
+  gradient.addColorStop(0, "#e8f5fa");
+  gradient.addColorStop(0.5, "#718fa3");
+  gradient.addColorStop(1, "#d9e7ee");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(x, y, w, h);
+ }
+
+ function drawComponent(index) {
+  ctx.save();
+
+  // Inspection platform
+  ctx.fillStyle = "#254d62";
+  ctx.fillRect(255, 185, 310, 12);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 15px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("MAGNIFIED INSPECTION VIEW", 410, 35);
+
+  if (index === 0) {
+   // Rotor shaft: long, straight and smooth
+   drawMetal(280, 112, 260, 35);
+
+   ctx.fillStyle = "#dceaf0";
+   ctx.beginPath();
+   ctx.arc(280, 129, 17, 0, Math.PI * 2);
+   ctx.fill();
+   ctx.beginPath();
+   ctx.arc(540, 129, 17, 0, Math.PI * 2);
+   ctx.fill();
+
+   ctx.fillStyle = "#18394a";
+   ctx.fillRect(390, 112, 5, 35);
+   ctx.fillStyle = "#65e6bd";
+   ctx.fillText("STRAIGHT SHAFT", 410, 225);
+
+  } else if (index === 1) {
+   // Bearing: circular ring with visible scratches
+   ctx.fillStyle = "#a8bdc9";
+   ctx.beginPath();
+   ctx.arc(410, 130, 75, 0, Math.PI * 2);
+   ctx.fill();
+
+   ctx.fillStyle = "#18394a";
+   ctx.beginPath();
+   ctx.arc(410, 130, 42, 0, Math.PI * 2);
+   ctx.fill();
+
+   ctx.strokeStyle = "#e6f0f4";
+   ctx.lineWidth = 5;
+   ctx.beginPath();
+   ctx.arc(410, 130, 59, 0, Math.PI * 2);
+   ctx.stroke();
+
+   // Visible scratch marks
+   ctx.strokeStyle = "#ed6b63";
+   ctx.lineWidth = 5;
+   ctx.beginPath();
+   ctx.moveTo(380, 78);
+   ctx.lineTo(405, 105);
+   ctx.moveTo(440, 151);
+   ctx.lineTo(462, 174);
+   ctx.moveTo(454, 85);
+   ctx.lineTo(437, 105);
+   ctx.stroke();
+
+   ctx.fillStyle = "#ff9b88";
+   ctx.fillText("SCRATCH MARKS", 410, 225);
+
+  } else if (index === 2) {
+   // Generator pin: short, straight vertical metal pin
+   drawMetal(390, 65, 40, 125);
+
+   ctx.fillStyle = "#dceaf0";
+   ctx.beginPath();
+   ctx.ellipse(410, 65, 20, 8, 0, 0, Math.PI * 2);
+   ctx.fill();
+
+   ctx.beginPath();
+   ctx.ellipse(410, 190, 20, 8, 0, 0, Math.PI * 2);
+   ctx.fill();
+
+   ctx.fillStyle = "#65e6bd";
+   ctx.fillText("STRAIGHT PIN", 410, 225);
+
+  } else if (index === 3) {
+   // Bent coupling: two visibly misaligned sections
+   ctx.lineCap = "round";
+   ctx.lineWidth = 34;
+   ctx.strokeStyle = "#a8bdc9";
+
+   ctx.beginPath();
+   ctx.moveTo(285, 105);
+   ctx.lineTo(395, 105);
+   ctx.stroke();
+
+   ctx.beginPath();
+   ctx.moveTo(425, 155);
+   ctx.lineTo(535, 155);
+   ctx.stroke();
+
+   // Coupling ends
+   ctx.fillStyle = "#e2edf2";
+   ctx.fillRect(380, 88, 38, 34);
+   ctx.fillRect(405, 138, 38, 34);
+
+   ctx.strokeStyle = "#ed6b63";
+   ctx.lineWidth = 4;
+   ctx.beginPath();
+   ctx.moveTo(410, 105);
+   ctx.lineTo(410, 155);
+   ctx.stroke();
+
+   ctx.fillStyle = "#ff9b88";
+   ctx.fillText("MISALIGNED SECTIONS", 410, 225);
+  }
+
+  ctx.restore();
+ }
+
+ function draw() {
+  if (phase !== 0) return;
+
+  ctx.clearRect(0, 0, 820, 260);
+
+  // Factory background
+  ctx.fillStyle = "#102b3b";
+  ctx.fillRect(0, 0, 820, 260);
+
+  // Conveyor belt
+  ctx.fillStyle = "#24485c";
+  ctx.fillRect(0, 195, 820, 55);
+
+  ctx.strokeStyle = "#54c8d2";
+  ctx.lineWidth = 4;
+
+  for (let x = -50; x < 850; x += 55) {
+   ctx.beginPath();
+   ctx.arc((x + offset) % 850, 222, 13, 0, Math.PI * 2);
+   ctx.stroke();
+  }
+
+  // Inspection zone
+  ctx.strokeStyle = "#53e4cf";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(245, 48, 330, 150);
+
+  ctx.fillStyle = "#53e4cf";
+  ctx.font = "bold 16px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("INSPECTION ZONE", 410, 60);
+
+  drawComponent(checked);
+
+  offset = (offset + 1.5) % 850;
+  animation = requestAnimationFrame(draw);
+ }
+
+ draw();
+
+ window.beltAnswer = (answer) => {
+  if (checked >= 4 || answered) return;
+
+  answered = true;
+
+  const part = parts[checked];
+  const feedback = document.getElementById("beltFeedback");
+
+  if (answer === part.quality) {
+   score += 50;
+   feedback.textContent = "Correct! " + part.reason;
+  } else {
+   feedback.textContent = "Not quite. " + part.reason;
+  }
+
+  inspected++;
+  hud();
+
+  document.getElementById("passBtn").disabled = true;
+  document.getElementById("rejectBtn").disabled = true;
+
+  checked++;
+
+  setTimeout(() => {
+   if (phase !== 0) return;
+
+   if (checked === 4) {
+    document.getElementById("partName").textContent =
+     "Conveyor cleared!";
+
+    document.getElementById("partNumber").textContent =
+     "All four components inspected.";
+
+    document.getElementById("inspectionHint").textContent =
+     "You have completed the quality inspection.";
+
+    next();
+    return;
+   }
+
+   answered = false;
+
+   document.getElementById("partName").textContent =
+    parts[checked].name;
+
+   document.getElementById("partNumber").textContent =
+    "Component " + (checked + 1) + " of 4";
+
+   document.getElementById("inspectionHint").textContent =
+    "Look closely at the component in the inspection zone.";
+
+   feedback.textContent = "Choose PASS or REJECT.";
+
+   document.getElementById("passBtn").disabled = false;
+   document.getElementById("rejectBtn").disabled = false;
+  }, 1600);
+ };
+}
+
+
+// PHASE 2: PRECISION SCANNER
+function scanner(){
+ let reading=0.20,scans=0;
+ const targets=[0.35,0.62,0.48];
+ game.innerHTML=`
+ <h2>Phase 2: Precision Scanner</h2>
+ <p>Operate the micrometer scanner to measure three moving dynamo components.
+ Adjust the reading until it matches the displayed target measurement.</p>
+ <div class="box center">
+ <p>TARGET MEASUREMENT</p>
+ <div class="measure" id="target">0.35 mm</div>
+ <p>SCANNER READING</p>
+ <div class="measure" id="reading">0.20 mm</div>
+ <div class="meter"><span id="scanBar"></span></div>
+ <button onclick="scannerAdjust(-0.01)">−</button>
+ <button onclick="scannerAdjust(0.01)">+</button>
+ <button onclick="scannerCheck()">SCAN COMPONENT</button>
+ <div class="feedback" id="scanFeedback">Component 1 of 3</div>
+ </div>`;
+ function update(){
+  document.getElementById("reading").textContent=reading.toFixed(2)+" mm";
+  document.getElementById("scanBar").style.width=(reading*100)+"%";
+ }
+ window.scannerAdjust=(n)=>{
+  reading=Math.max(0,Math.min(1,Math.round((reading+n)*100)/100));
+  update();
+ };
+ window.scannerCheck=()=>{
+  if(Math.abs(reading-targets[scans])<0.001){
+   score+=75;inspected++;scans++;hud();
+   if(scans===3){
+    document.getElementById("scanFeedback").textContent="All three components scanned successfully!";
+    setTimeout(next,1300);
+   }else{
+    reading=0.20;
+    document.getElementById("target").textContent=targets[scans].toFixed(2)+" mm";
+    document.getElementById("scanFeedback").textContent="Excellent! Next component: "+(scans+1);
+    update();
+   }
+  }else{
+   document.getElementById("scanFeedback").textContent="Measurement mismatch. Adjust and scan again.";
+  }
+ };
+ update();
+}
+
+// PHASE 3: DEFECT DETECTIVE
+function detective(){
+ let found=0;
+ const defects=[
+ {name:"Rotor",defect:"Crack",correct:1},
+ {name:"Bearing",defect:"Wear",correct:2},
+ {name:"Shaft",defect:"Bend",correct:0}
+ ];
+ game.innerHTML=`
+ <h2>Phase 3: Defect Detective</h2>
+ <p>Examine the component and identify the defect shown in the inspection image.
+ Each component has a different fault.</p>
+ <div class="grid" id="defectGrid"></div>
+ <div class="feedback" id="defectFeedback">Find the defects in all three components.</div>`;
+ const grid=document.getElementById("defectGrid");
+ defects.forEach((d,i)=>{
+  const card=document.createElement("div");
+  card.className="box center";
+  card.innerHTML=`
+   <h3>${d.name}</h3>
+   <div style="font-size:50px">${["⚙️","⭕","🔩"][i]}</div>
+   <p>Inspection scan: <b>${d.defect==="Crack"?"Surface crack detected":d.defect==="Wear"?"Uneven bearing surface":"Shaft alignment error"}</b></p>
+   <button>Crack</button><button>Wear</button><button>Bend</button>
+   <p id="defect${i}">Awaiting diagnosis</p>`;
+  const buttons=card.querySelectorAll("button");
+  buttons.forEach((b,j)=>b.onclick=()=>{
+   if(card.dataset.done)return;
+   card.dataset.done="yes";
+   if(j===d.correct){
+    score+=75;
+    document.getElementById("defect"+i).textContent="✓ Correct diagnosis";
+   }else{
+    document.getElementById("defect"+i).textContent="✗ Incorrect diagnosis";
+   }
+   found++;inspected++;hud();
+   if(found===3){
+    document.getElementById("defectFeedback").textContent="Defect inspection complete!";
+    setTimeout(next,1400);
+   }
+  });
+  grid.appendChild(card);
+ });
+}
+
+// PHASE 4: MASTER QUALITY CHALLENGE
+function master(){
+ let step=0;
+ const tasks=[
+  ["Rotor Shaft","10.02 mm","10.00 ± 0.10 mm","PASS"],
+  ["Bearing Ring","9.72 mm","10.00 ± 0.10 mm","REJECT"],
+  ["Generator Pin","10.06 mm","10.00 ± 0.10 mm","PASS"],
+  ["Drive Coupling","10.28 mm","10.00 ± 0.10 mm","REJECT"]
+ ];
+ game.innerHTML=`
+ <h2>Phase 4: Master Quality Challenge</h2>
+ <p>You are the chief quality inspector. Examine the four final components.
+ Compare each measurement with the permitted range and approve or reject it.</p>
+ <canvas id="masterCanvas" width="820" height="200"></canvas>
+ <div class="box center">
+ <h3 id="masterName"></h3>
+ <div class="measure" id="masterReading"></div>
+ <p id="masterRange"></p>
+ <button onclick="masterAnswer('PASS')">✓ APPROVE</button>
+ <button onclick="masterAnswer('REJECT')">✕ REJECT</button>
+ <div class="feedback" id="masterFeedback">Component 1 of 4</div>
+ </div>`;
+ const c=document.getElementById("masterCanvas"),ctx=c.getContext("2d");
+ let spin=0;
+ function draw(){
+  if(phase!==3)return;
+  ctx.clearRect(0,0,820,200);
+  ctx.fillStyle="#102d42";ctx.fillRect(0,0,820,200);
+  ctx.save();ctx.translate(410,100);ctx.rotate(spin);
+  ctx.strokeStyle="#5be5d8";ctx.lineWidth=9;
+  ctx.beginPath();ctx.arc(0,0,55,0,Math.PI*2);ctx.stroke();
+  for(let i=0;i<8;i++){ctx.rotate(Math.PI/4);ctx.fillRect(-7,-70,14,22)}
+  ctx.restore();
+  spin+=.015;
+  animation=requestAnimationFrame(draw);
+ }
+ draw();
+ function update(){
+  document.getElementById("masterName").textContent=tasks[step][0];
+  document.getElementById("masterReading").textContent=tasks[step][1];
+  document.getElementById("masterRange").textContent="Permitted range: "+tasks[step][2];
+  document.getElementById("masterFeedback").textContent="Component "+(step+1)+" of 4";
+ }
+ update();
+ window.masterAnswer=(answer)=>{
+  if(answer===tasks[step][3]){
+   score+=100;
+   document.getElementById("masterFeedback").textContent="Correct quality decision!";
+  }else{
+   document.getElementById("masterFeedback").textContent="Incorrect decision. Check the permitted range.";
+  }
+  inspected++;step++;hud();
+  if(step===4){
+   document.getElementById("masterFeedback").textContent="Master inspection completed!";
+   setTimeout(()=>{stop();phase=4;finish()},1500);
+  }else update();
+ };
+}
+
+function finish(){
+ stop();hud();
+ game.innerHTML=`
+ <div class="center" style="padding:35px">
+ <div style="font-size:75px">🏆🔬</div>
+ <h2>LEVEL 4 COMPLETED!</h2>
+ <div class="measure">${score} POINTS</div>
+ <p>You completed conveyor inspection, precision scanning,
+ defect detection and the master quality challenge.</p>
+ <h3>Chief Quality Inspector</h3>
+ <button onclick="location.reload()">PLAY AGAIN</button>
+ </div>`;
+}
+show();
+</script>
+</body>
+</html>

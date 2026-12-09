@@ -1,0 +1,355 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Level 5 - Dynamo Adventure</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101827;color:white;
+ font-family:Arial,sans-serif;text-align:center;
+}
+header{padding:18px;background:#172b46}
+h1{margin:5px;color:#64e7ff}
+#game{
+ max-width:900px;margin:22px auto;padding:20px;
+ background:#1c2d45;border-radius:18px;
+}
+#hud{display:flex;justify-content:space-around;flex-wrap:wrap;gap:10px}
+.stat{background:#263f60;padding:10px 18px;border-radius:10px}
+button{
+ border:0;border-radius:10px;padding:12px 20px;
+ margin:7px;background:#00bcd4;color:#071522;
+ font-weight:bold;cursor:pointer;font-size:15px;
+}
+button:hover{background:#65eaff}
+canvas{
+ width:100%;max-width:800px;background:#dceeff;
+ border:4px solid #64e7ff;border-radius:12px;
+ margin-top:15px;
+}
+#message{min-height:35px;color:#ffe58a;font-weight:bold}
+.hidden{display:none}
+.card{
+ display:inline-block;background:#294565;padding:18px;
+ margin:10px;border-radius:12px;min-width:100px;
+ cursor:pointer;font-size:30px;border:2px solid transparent;
+}
+.card.selected{border-color:#ffe36e;background:#45668b}
+.card.done{opacity:.45;cursor:default}
+#meter{width:90%;max-width:600px;height:35px;background:#40536d;
+ margin:25px auto;border-radius:20px;overflow:hidden;position:relative}
+#meterFill{height:100%;width:0;background:#00d6a0}
+#targetLine{position:absolute;left:65%;top:0;height:100%;width:5px;background:#ffe36e}
+#meterPointer{position:absolute;left:0;top:0;height:100%;width:8px;background:white}
+.big{font-size:65px;margin:15px}
+</style>
+</head>
+<body>
+<header>
+<h1>⚙️ LEVEL 5: DYNAMO ADVENTURE</h1>
+<p>The Final Engineering Mission</p>
+</header>
+
+<div id="game">
+<div id="hud">
+ <div class="stat">Level: 5</div>
+ <div class="stat">Phase: <span id="phaseNo">1</span>/4</div>
+ <div class="stat">Gears: <span id="score">0</span></div>
+</div>
+
+<h2 id="title">Phase 1: Gear Collector</h2>
+<p id="instruction">Move your robot in all four directions and collect every glowing gear.</p>
+
+<canvas id="canvas" width="800" height="300"></canvas>
+<div id="message">Use arrow keys or W, A, S, D to move.</div>
+
+<div id="phase2" class="hidden">
+ <div id="cards"></div>
+</div>
+
+<div id="phase3" class="hidden">
+ <div id="meter">
+  <div id="meterFill"></div>
+  <div id="targetLine"></div>
+  <div id="meterPointer"></div>
+ </div>
+ <p>Press STOP when the pointer reaches the yellow target line.</p>
+ <button onclick="stopMeter()">STOP</button>
+</div>
+
+<div id="phase4" class="hidden">
+ <div class="big" id="finalGear">⚙️</div>
+ <p id="finalText">The dynamo is ready. Activate its three systems!</p>
+ <button onclick="activate(0)">Activate Rotor</button>
+ <button onclick="activate(1)">Connect Shaft</button>
+ <button onclick="activate(2)">Power Dynamo</button>
+</div>
+
+<div>
+ <button id="nextBtn" class="hidden" onclick="nextPhase()">NEXT PHASE ➜</button>
+ <button onclick="location.reload()">RESTART LEVEL</button>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const message=document.getElementById("message");
+const scoreText=document.getElementById("score");
+const phaseNo=document.getElementById("phaseNo");
+
+let phase=1;
+let score=0;
+let keys={};
+let player={x:55,y:130};
+let gears=[
+ {x:170,y:65,taken:false},
+ {x:350,y:225,taken:false},
+ {x:540,y:75,taken:false},
+ {x:720,y:220,taken:false}
+];
+let animation;
+let meterPosition=0;
+let meterDirection=1;
+let meterTimer=null;
+let matched=0;
+let selected=null;
+let finalSteps=[false,false,false];
+
+function drawFactory(){
+ ctx.clearRect(0,0,800,300);
+ ctx.fillStyle="#c6e3f5";
+ ctx.fillRect(0,0,800,300);
+ ctx.fillStyle="#91b5ce";
+ for(let x=0;x<800;x+=100){
+  ctx.fillRect(x,0,3,300);
+ }
+ ctx.fillStyle="#718da6";
+ ctx.fillRect(0,270,800,30);
+ ctx.fillStyle="#fff";
+ ctx.font="18px Arial";
+ ctx.fillText("DYNAMO GEAR FACTORY",260,25);
+}
+
+function drawRobot(){
+ ctx.fillStyle="#263c59";
+ ctx.fillRect(player.x,player.y,42,42);
+ ctx.fillStyle="#00d9ed";
+ ctx.fillRect(player.x+7,player.y+7,28,20);
+ ctx.fillStyle="#fff";
+ ctx.fillRect(player.x+13,player.y+12,6,6);
+ ctx.fillRect(player.x+25,player.y+12,6,6);
+ ctx.fillStyle="#263c59";
+ ctx.fillRect(player.x+5,player.y+42,9,6);
+ ctx.fillRect(player.x+28,player.y+42,9,6);
+}
+
+function drawGear(x,y){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.fillStyle="#e5a900";
+ ctx.strokeStyle="#805000";
+ ctx.lineWidth=4;
+ ctx.beginPath();
+ for(let i=0;i<16;i++){
+  let a=i*Math.PI/8;
+  let r=i%2===0?17:13;
+  let px=Math.cos(a)*r,py=Math.sin(a)*r;
+  if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+ }
+ ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.fillStyle="#dceeff";
+ ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+
+function draw(){
+ if(phase!==1)return;
+ drawFactory();
+
+ if(keys.arrowleft||keys.a)player.x-=3;
+ if(keys.arrowright||keys.d)player.x+=3;
+ if(keys.arrowup||keys.w)player.y-=3;
+ if(keys.arrowdown||keys.s)player.y+=3;
+
+ player.x=Math.max(0,Math.min(758,player.x));
+ player.y=Math.max(35,Math.min(220,player.y));
+
+ gears.forEach(g=>{
+  if(!g.taken){
+   drawGear(g.x,g.y);
+   if(Math.abs(player.x+21-g.x)<28&&Math.abs(player.y+21-g.y)<28){
+    g.taken=true;score++;scoreText.textContent=score;
+    message.textContent="Great! You collected a gear!";
+   }
+  }
+ });
+ drawRobot();
+
+ if(gears.every(g=>g.taken)){
+  message.textContent="Excellent! All gears collected.";
+  document.getElementById("nextBtn").classList.remove("hidden");
+  return;
+ }
+ animation=requestAnimationFrame(draw);
+}
+
+document.addEventListener("keydown",e=>{
+ if(phase!==1)return;
+ const k=e.key.toLowerCase();
+ if(["arrowleft","arrowright","arrowup","arrowdown"].includes(k))e.preventDefault();
+ if(["arrowleft","arrowright","arrowup","arrowdown","w","a","s","d"].includes(k)){
+  keys[k]=true;
+ }
+});
+
+document.addEventListener("keyup",e=>{
+ const k=e.key.toLowerCase();
+ keys[k]=false;
+});
+
+function showPhase(n){
+ cancelAnimationFrame(animation);
+ clearInterval(meterTimer);
+ phase=n;phaseNo.textContent=n;
+ document.getElementById("canvas").classList.toggle("hidden",n!==1);
+ document.getElementById("phase2").classList.toggle("hidden",n!==2);
+ document.getElementById("phase3").classList.toggle("hidden",n!==3);
+ document.getElementById("phase4").classList.toggle("hidden",n!==4);
+ document.getElementById("nextBtn").classList.add("hidden");
+
+ if(n===1){
+  document.getElementById("title").textContent="Phase 1: Gear Collector";
+  document.getElementById("instruction").textContent="Move in all four directions and collect the four gears.";
+  message.textContent="Use arrow keys or W, A, S, D.";
+  draw();
+ }
+ if(n===2)startMatching();
+ if(n===3)startMeter();
+ if(n===4)startFinal();
+}
+
+function nextPhase(){
+ if(phase<4)showPhase(phase+1);
+}
+
+function startMatching(){
+ document.getElementById("title").textContent="Phase 2: Gear Matching";
+ document.getElementById("instruction").textContent="Find and match all three pairs of identical gears.";
+ message.textContent="Select two matching gears.";
+ const symbols=["⚙️","🔩","🔧","⚙️","🔧","🔩"];
+ const area=document.getElementById("cards");
+ area.innerHTML="";
+ matched=0;selected=null;
+ let chosen=[];
+ symbols.forEach((s,i)=>chosen.push({s,i,done:false}));
+ chosen.sort(()=>Math.random()-.5);
+ chosen.forEach((item,i)=>{
+  const card=document.createElement("div");
+  card.className="card";
+  card.textContent="❔";
+  card.onclick=()=>{
+   if(item.done||card.classList.contains("selected"))return;
+   card.textContent=item.s;card.classList.add("selected");
+   if(!selected){
+    selected={item,card};
+   }else{
+    const first=selected;
+    if(first.item.s===item.s){
+     first.item.done=true;item.done=true;
+     first.card.classList.add("done");
+     card.classList.add("done");
+     first.card.classList.remove("selected");
+     card.classList.remove("selected");
+     matched++;
+     message.textContent="Correct match!";
+     selected=null;
+     if(matched===3){
+      message.textContent="All pairs matched! Well done.";
+      document.getElementById("nextBtn").classList.remove("hidden");
+     }
+    }else{
+     message.textContent="Not a match. Try another pair.";
+     const previous=selected;
+     selected=null;
+     setTimeout(()=>{
+      if(!previous.item.done)previous.card.textContent="❔";
+      if(!item.done)card.textContent="❔";
+      previous.card.classList.remove("selected");
+      card.classList.remove("selected");
+     },650);
+    }
+   }
+  };
+  area.appendChild(card);
+ });
+}
+
+function startMeter(){
+ document.getElementById("title").textContent="Phase 3: Measurement Dash";
+ document.getElementById("instruction").textContent="Stop the moving pointer as close as possible to the yellow target.";
+ message.textContent="Watch the pointer and press STOP!";
+ meterPosition=0;meterDirection=1;
+ const pointer=document.getElementById("meterPointer");
+ meterTimer=setInterval(()=>{
+  meterPosition+=meterDirection*1.3;
+  if(meterPosition>=95)meterDirection=-1;
+  if(meterPosition<=0)meterDirection=1;
+  pointer.style.left=meterPosition+"%";
+ },20);
+}
+
+function stopMeter(){
+ if(phase!==3)return;
+ clearInterval(meterTimer);
+ const distance=Math.abs(meterPosition-65);
+ if(distance<=9){
+  message.textContent="Perfect measurement! Dynamo calibration successful.";
+  document.getElementById("meterFill").style.width="100%";
+  document.getElementById("nextBtn").classList.remove("hidden");
+ }else{
+  message.textContent="Not quite! Press RESTART LEVEL to try again.";
+ }
+}
+
+function startFinal(){
+ document.getElementById("title").textContent="Phase 4: Dynamo Celebration";
+ document.getElementById("instruction").textContent="Activate all three systems to power the dynamo.";
+ message.textContent="Complete the three activation steps.";
+ document.getElementById("finalGear").textContent="⚙️";
+ document.getElementById("finalText").textContent="The dynamo is ready. Activate its three systems!";
+ finalSteps=[false,false,false];
+}
+
+function activate(index){
+ if(phase!==4)return;
+ if(finalSteps[index]){
+  message.textContent="This system is already activated.";
+  return;
+ }
+ finalSteps[index]=true;
+ const names=["Rotor activated!","Shaft connected!","Dynamo powered!"];
+ message.textContent=names[index];
+ if(finalSteps.every(Boolean)){
+  document.getElementById("finalGear").textContent="⚡";
+  document.getElementById("finalText").textContent="MISSION COMPLETE!";
+  message.textContent="Congratulations! You completed all 5 levels of Dynamo Adventure!";
+  document.getElementById("nextBtn").classList.remove("hidden");
+  document.getElementById("nextBtn").textContent="FINISH";
+  document.getElementById("nextBtn").onclick=()=>{
+   document.getElementById("title").textContent="🏆 LEVEL 5 COMPLETED!";
+   document.getElementById("instruction").textContent="You are now a Dynamo Engineering Champion!";
+   document.getElementById("phase4").classList.add("hidden");
+   document.getElementById("nextBtn").classList.add("hidden");
+   message.textContent="All four phases completed successfully!";
+  };
+ }
+}
+
+showPhase(1);
+</script>
+</body>
+</html>

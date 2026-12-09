@@ -1,0 +1,414 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Level 2 - Mechanical Adventure</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071522;color:#edf8ff;font-family:Arial,sans-serif}
+header{background:#102b40;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #22d5df}
+header h1{color:#50e5e8;margin:0;font-size:23px}
+header span{color:#b4d4e5}
+.hud{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:14px}
+.hud div{background:#17354a;border:1px solid #31647a;border-radius:9px;padding:11px 20px}
+main{max-width:1050px;margin:15px auto;padding:15px}
+.progress{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+.progress div{background:#142d40;padding:13px 5px;text-align:center;border-radius:9px;color:#9bb7c8}
+.progress .active{background:#087f91;color:white}
+.panel{background:linear-gradient(145deg,#153247,#0b1c2b);border:1px solid #2b5d73;border-radius:17px;padding:22px;min-height:490px}
+h2{color:#50e5e8;margin-top:0}
+p{color:#c0d6e4;line-height:1.55}
+button{background:#07899b;color:white;border:0;border-radius:8px;padding:12px 18px;margin:6px;cursor:pointer;font-weight:bold}
+button:hover{background:#10b5c1}
+button:disabled{opacity:.45;cursor:not-allowed}
+canvas{display:block;width:100%;max-width:850px;height:auto;background:#091b29;border:2px solid #286078;border-radius:12px;margin:15px auto}
+.controls{text-align:center;margin:10px}
+.info{background:#102a3d;border-radius:10px;padding:13px;margin:12px 0;color:#b9d6e6}
+.feedback{color:#65f0c1;min-height:26px;font-weight:bold;margin:12px}
+.machine{background:#081925;border:2px solid #315b70;border-radius:15px;padding:20px;margin:18px auto;text-align:center}
+.gear-board{display:flex;justify-content:center;align-items:center;gap:20px;flex-wrap:wrap;min-height:180px}
+.socket{width:115px;height:115px;border:2px dashed #5a8194;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:45px;background:#102c3e}
+.gear-piece{font-size:48px;cursor:grab;background:#1a3b50;border-radius:12px;padding:12px;user-select:none}
+.gear-piece:active{cursor:grabbing}
+.gear-piece.used{opacity:.25;pointer-events:none}
+.spinning{animation:spin 2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.conveyor{height:115px;background:repeating-linear-gradient(90deg,#263d4d 0 30px,#526d7b 30px 34px);border:5px solid #132b3c;border-radius:12px;overflow:hidden;position:relative;margin:25px 0}
+.shaft{position:absolute;top:37px;left:-120px;width:110px;height:30px;border-radius:20px;background:linear-gradient(#d9e9ef,#657e8d,#d9e9ef);animation:moveShaft 5s linear infinite}
+@keyframes moveShaft{to{left:110%}}
+.measure-display{font-size:36px;color:#5cf0c3;font-weight:bold;margin:15px}
+input[type=range]{width:min(90%,450px);accent-color:#42e6cb}
+.generator{font-size:100px;text-align:center;margin:10px}
+.generator.active{animation:spin 1s linear infinite}
+.rpm{font-size:34px;color:#5cf0c3;text-align:center;font-weight:bold}
+.result{text-align:center;padding:45px 10px}
+.result h1{font-size:40px;color:#5cf0c3}
+@media(max-width:600px){header{display:block}.panel{padding:14px}.progress div{font-size:12px}}
+</style>
+</head>
+<body>
+
+<header>
+<h1>⚙ MECHANICAL ADVENTURE</h1>
+<span>LEVEL 2 | DYNAMO MICROMETER</span>
+</header>
+
+<div class="hud">
+<div>⭐ Score: <b id="score">0</b></div>
+<div>🎯 Phase: <b id="phaseLabel">1 / 4</b></div>
+<div>🏆 Missions: <b id="missions">0</b> / 4</div>
+</div>
+
+<main>
+<div class="progress">
+<div class="active" id="tab1">01<br>ESCAPE</div>
+<div id="tab2">02<br>GEARS</div>
+<div id="tab3">03<br>MEASURE</div>
+<div id="tab4">04<br>DYNAMO</div>
+</div>
+<section class="panel" id="game"></section>
+</main>
+
+<script>
+let phase=0,score=0,missions=0;
+const game=document.getElementById("game");
+let animationId=null;
+
+function hud(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("missions").textContent=missions;
+ document.getElementById("phaseLabel").textContent=(phase+1)+" / 4";
+ for(let i=1;i<=4;i++)
+ document.getElementById("tab"+i).classList.toggle("active",phase===i-1);
+}
+
+function nextPhase(){
+ phase++;
+ if(phase>=4){finish();return}
+ hud();
+ showPhase();
+}
+
+function showPhase(){
+ hud();
+ if(phase===0)phaseOne();
+ if(phase===1)phaseTwo();
+ if(phase===2)phaseThree();
+ if(phase===3)phaseFour();
+}
+
+// ------------------------------------------------
+// PHASE 1: GEAR FACTORY ESCAPE - PLATFORM GAME
+// ------------------------------------------------
+let ctx,player,gears,keys={},platforms,gameRunning=false,gearCount=0;
+let frame=0;
+
+function phaseOne(){
+ game.innerHTML=`
+ <h2>Phase 1: Gear Factory Escape</h2>
+ <p>Escape the factory! Collect all 3 missing gears, jump over obstacles and reach the exit gate.</p>
+ <div class="info">Controls: ← → or A/D to move | SPACE or ↑ to jump</div>
+ <canvas id="world" width="850" height="390"></canvas>
+ <div class="controls">
+ <button onclick="startPlatform()">START / RESTART</button>
+ <span id="gearStatus">Gears: 0 / 3</span>
+ </div>
+ <div class="feedback" id="platformMessage">Press START to begin your mission.</div>
+ `;
+ startPlatform();
+}
+
+function startPlatform(){
+ const c=document.getElementById("world");
+ if(!c)return;
+ ctx=c.getContext("2d");
+ player={x:45,y:285,w:28,h:38,vx:0,vy:0,on:false};
+ gears=[{x:220,y:270,taken:false},{x:440,y:195,taken:false},{x:650,y:270,taken:false}];
+ platforms=[
+ {x:0,y:345,w:850,h:45},
+ {x:165,y:295,w:125,h:13},
+ {x:365,y:220,w:130,h:13},
+ {x:580,y:295,w:125,h:13}
+ ];
+ gearCount=0;
+ keys={};
+ gameRunning=true;
+ cancelAnimationFrame(animationId);
+ requestAnimationFrame(platformLoop);
+}
+
+function platformLoop(){
+ if(!gameRunning||phase!==0)return;
+ frame++;
+ player.vx=0;
+ if(keys.ArrowLeft||keys.a)player.vx=-3.5;
+ if(keys.ArrowRight||keys.d)player.vx=3.5;
+ player.x+=player.vx;
+ player.vy+=0.48;
+ player.y+=player.vy;
+ player.x=Math.max(0,Math.min(820,player.x));
+
+ player.on=false;
+ for(const p of platforms){
+  if(player.x+player.w>p.x&&player.x<p.x+p.w&&
+     player.y+player.h>=p.y&&player.y+player.h<=p.y+14&&player.vy>=0){
+   player.y=p.y-player.h;
+   player.vy=0;
+   player.on=true;
+  }
+ }
+ if(player.y>410){player.x=45;player.y=285;player.vy=0}
+
+ for(const g of gears){
+  if(!g.taken&&Math.abs(player.x-g.x)<27&&Math.abs(player.y-g.y)<35){
+   g.taken=true;gearCount++;score+=25;
+   document.getElementById("gearStatus").textContent="Gears: "+gearCount+" / 3";
+   document.getElementById("score").textContent=score;
+  }
+ }
+
+ drawPlatform();
+
+ if(player.x>785&&gearCount===3){
+  gameRunning=false;
+  score+=100;missions++;
+  document.getElementById("platformMessage").textContent="Factory escape successful!";
+  setTimeout(nextPhase,1300);
+  return;
+ }
+ requestAnimationFrame(platformLoop);
+}
+
+function drawPlatform(){
+ ctx.clearRect(0,0,850,390);
+ ctx.fillStyle="#102c40";ctx.fillRect(0,0,850,390);
+ // factory windows
+ for(let i=0;i<5;i++){
+  ctx.fillStyle="#1c5269";ctx.fillRect(25+i*170,25,95,65);
+  ctx.fillStyle="#65c7d5";ctx.fillRect(32+i*170,32,81,4);
+ }
+ // machinery
+ ctx.fillStyle="#34586b";
+ for(let i=0;i<4;i++)ctx.fillRect(65+i*210,110,65,75);
+ // platforms
+ ctx.fillStyle="#557b8c";
+ platforms.forEach(p=>ctx.fillRect(p.x,p.y,p.w,p.h));
+ // gears
+ gears.forEach(g=>{
+  if(!g.taken){
+   ctx.save();ctx.translate(g.x,g.y);ctx.rotate(frame*.035);
+   ctx.fillStyle="#f6bd50";
+   for(let i=0;i<8;i++){
+    ctx.rotate(Math.PI/4);ctx.fillRect(-5,-19,10,13);
+   }
+   ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle="#102c40";ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();
+   ctx.restore();
+  }
+ });
+ // exit gate
+ ctx.fillStyle=gearCount===3?"#22e6a8":"#b44e50";
+ ctx.fillRect(790,255,40,90);
+ ctx.fillStyle="white";ctx.font="13px Arial";ctx.fillText("EXIT",790,245);
+ // player
+ ctx.fillStyle="#46e6d5";ctx.fillRect(player.x,player.y,player.w,player.h);
+ ctx.fillStyle="#092333";ctx.fillRect(player.x+17,player.y+8,5,5);
+ ctx.fillStyle="#d8f8ff";ctx.fillRect(player.x+5,player.y+4,8,5);
+}
+
+document.addEventListener("keydown",e=>{
+ if(["ArrowLeft","ArrowRight","ArrowUp"," "].includes(e.key))e.preventDefault();
+ keys[e.key]=true;
+ if((e.key===" "||e.key==="ArrowUp"||e.key==="w")&&phase===0&&player&&player.on){
+  player.vy=-10;player.on=false;
+ }
+});
+document.addEventListener("keyup",e=>keys[e.key]=false);
+
+// ------------------------------------------------
+// PHASE 2: BUILD THE GEAR MACHINE - DRAG AND DROP
+// ------------------------------------------------
+let gearPlaced=0;
+
+function phaseTwo(){
+ gearPlaced=0;
+ game.innerHTML=`
+ <h2>Phase 2: Build the Gear Machine</h2>
+ <p>The factory machine has lost its gear connections. Drag the three gears into the empty sockets in the correct order: small, medium, then large.</p>
+ <div class="machine">
+  <h3>GEAR ASSEMBLY UNIT</h3>
+  <div class="gear-board">
+   <div class="socket" data-slot="0" ondragover="allowDrop(event)" ondrop="dropGear(event,0)">?</div>
+   <div class="socket" data-slot="1" ondragover="allowDrop(event)" ondrop="dropGear(event,1)">?</div>
+   <div class="socket" data-slot="2" ondragover="allowDrop(event)" ondrop="dropGear(event,2)">?</div>
+  </div>
+  <p id="machineStatus">Machine offline</p>
+ </div>
+ <h3>Available gears – drag them into the sockets</h3>
+ <div class="gear-board">
+  <div class="gear-piece" draggable="true" id="gearSmall" ondragstart="dragGear(event,'small')">⚙️<br><small>Small</small></div>
+  <div class="gear-piece" draggable="true" id="gearMedium" ondragstart="dragGear(event,'medium')">⚙️<br><small>Medium</small></div>
+  <div class="gear-piece" draggable="true" id="gearLarge" ondragstart="dragGear(event,'large')">⚙️<br><small>Large</small></div>
+ </div>
+ <div class="feedback" id="gearMessage">Connect the gears to start the machine.</div>
+ `;
+}
+
+function dragGear(e,size){e.dataTransfer.setData("size",size)}
+function allowDrop(e){e.preventDefault()}
+
+function dropGear(e,slot){
+ e.preventDefault();
+ const size=e.dataTransfer.getData("size");
+ const expected=["small","medium","large"];
+ if(size!==expected[slot]){
+  document.getElementById("gearMessage").textContent="That gear does not fit this socket. Try another one!";
+  return;
+ }
+ const piece=document.getElementById("gear"+size[0].toUpperCase()+size.slice(1));
+ if(piece.classList.contains("used"))return;
+ piece.classList.add("used");
+ const socket=document.querySelector('[data-slot="'+slot+'"]');
+ socket.innerHTML='<span class="spinning">⚙️</span>';
+ socket.style.border="2px solid #4ae6c3";
+ gearPlaced++;
+ document.getElementById("gearMessage").textContent="Gear connected! "+gearPlaced+" / 3";
+ if(gearPlaced===3){
+  document.getElementById("machineStatus").textContent="⚡ MACHINE RUNNING!";
+  document.getElementById("machineStatus").style.color="#5cf0c3";
+  score+=150;missions++;
+  document.getElementById("score").textContent=score;
+  setTimeout(nextPhase,1500);
+ }
+}
+
+// ------------------------------------------------
+// PHASE 3: MOVING SHAFT MICROMETER MEASUREMENT
+// ------------------------------------------------
+let shaftTarget=0.50,shaftReading=0.20,shaftRound=0;
+
+function phaseThree(){
+ shaftRound=0;
+ shaftTarget=0.50;
+ shaftReading=0.20;
+ game.innerHTML=`
+ <h2>Phase 3: Micrometer Measurement Run</h2>
+ <p>Moving shafts are arriving on the conveyor. Adjust the micrometer reading and lock it when it matches the target measurement. Complete three shafts.</p>
+ <div class="conveyor"><div class="shaft"></div></div>
+ <div class="machine">
+  <h3>MICROMETER MEASUREMENT STATION</h3>
+  <p>Target shaft diameter</p>
+  <div class="measure-display" id="targetMeasure">0.50 mm</div>
+  <p>Your micrometer reading</p>
+  <div class="measure-display" id="shaftRead">0.20 mm</div>
+  <input id="measureSlider" type="range" min="0" max="100" value="20" oninput="changeMeasure(this.value)">
+  <div><button onclick="lockMeasurement()">LOCK SHAFT MEASUREMENT</button></div>
+  <p id="shaftProgress">Shaft 1 of 3</p>
+ </div>
+ <div class="feedback" id="measureMessage">Move the slider to adjust the micrometer.</div>
+ `;
+}
+
+function changeMeasure(value){
+ shaftReading=value/100;
+ document.getElementById("shaftRead").textContent=shaftReading.toFixed(2)+" mm";
+}
+
+function lockMeasurement(){
+ const message=document.getElementById("measureMessage");
+ if(Math.abs(shaftReading-shaftTarget)<=0.02){
+  shaftRound++;
+  score+=50;
+  document.getElementById("score").textContent=score;
+  message.textContent="Accurate measurement! Shaft accepted.";
+  if(shaftRound===3){
+   missions++;
+   score+=100;
+   setTimeout(nextPhase,1200);
+  }else{
+   shaftTarget=[0.72,0.35,0.86][shaftRound-1];
+   shaftReading=0.20;
+   setTimeout(()=>{
+    document.getElementById("targetMeasure").textContent=shaftTarget.toFixed(2)+" mm";
+    document.getElementById("measureSlider").value=20;
+    document.getElementById("shaftRead").textContent="0.20 mm";
+    document.getElementById("shaftProgress").textContent="Shaft "+(shaftRound+1)+" of 3";
+    message.textContent="Next shaft has arrived! Measure it.";
+   },800);
+  }
+ }else{
+  message.textContent="Measurement not accurate. Adjust the slider and try again.";
+ }
+}
+
+// ------------------------------------------------
+// PHASE 4: ACTIVATE THE DYNAMO CORE
+// ------------------------------------------------
+let rpm=900,stability=0,rpmTimer=null;
+
+function phaseFour(){
+ rpm=900;stability=0;
+ game.innerHTML=`
+ <h2>Phase 4: Activate the Dynamo Core</h2>
+ <p>The factory has stopped working. Bring the generator speed into the green zone and keep it stable to activate the Dynamo Core.</p>
+ <div class="machine">
+  <h3>GENERATOR CONTROL ROOM</h3>
+  <div class="generator" id="rotor">⚙️</div>
+  <div class="rpm" id="rpmValue">900 RPM</div>
+  <p>Required operating range: 1450–1550 RPM</p>
+  <input type="range" min="500" max="2000" value="900" id="rpmSlider" oninput="changeRPM(this.value)">
+  <div class="info">Adjust the speed. Keep it inside the green operating zone.</div>
+  <div class="measure-display" id="stableCount">Stability: 0 / 5</div>
+  <button onclick="checkGenerator()">CHECK GENERATOR STABILITY</button>
+ </div>
+ <div class="feedback" id="dynamoMessage">The generator is waiting for the correct speed.</div>
+ `;
+}
+
+function changeRPM(value){
+ rpm=Number(value);
+ document.getElementById("rpmValue").textContent=rpm+" RPM";
+ document.getElementById("rotor").style.animationDuration=Math.max(.25,1800/rpm)+"ms";
+}
+
+function checkGenerator(){
+ const message=document.getElementById("dynamoMessage");
+ if(rpm>=1450&&rpm<=1550){
+  stability++;
+  document.getElementById("stableCount").textContent="Stability: "+stability+" / 5";
+  message.textContent="Excellent! Generator speed is stable.";
+  if(stability>=5){
+   score+=200;missions++;
+   document.getElementById("score").textContent=score;
+   setTimeout(nextPhase,1200);
+  }
+ }else{
+  stability=0;
+  document.getElementById("stableCount").textContent="Stability: 0 / 5";
+  message.textContent="Speed outside the operating range. Adjust it and try again.";
+ }
+}
+
+function finish(){
+ hud();
+ game.innerHTML=`
+ <div class="result">
+  <div style="font-size:75px">🏆</div>
+  <h1>LEVEL 2 COMPLETED!</h1>
+  <h2>Mechanical Adventure Champion</h2>
+  <p>You escaped the factory, built the gear machine, measured the shafts and activated the Dynamo Core.</p>
+  <h1>${score} POINTS</h1>
+  <p>All 4 missions completed!</p>
+  <button onclick="location.reload()">PLAY AGAIN</button>
+ </div>`;
+}
+
+function startGame(){
+ phase=0;score=0;missions=0;hud();showPhase();
+}
+startGame();
+</script>
+</body>
+</html>

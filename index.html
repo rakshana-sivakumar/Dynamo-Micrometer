@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dynamo Micrometer — Level 1: Hydro Workshop</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Top Bar: Title, Phase Stepper & Global Controls -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">⚙</div>
+        <div>
+          <h1>DYNAMO MICROMETER <span class="lvl-pill">LEVEL 1</span></h1>
+          <p class="subtitle">Hydro Workshop • 4-Phase Interactive Adventure</p>
+        </div>
+      </div>
+
+      <!-- 4 Playable Phases Navigation -->
+      <nav class="phase-nav" aria-label="Level 1 Phases">
+        <button class="phase-tab active" data-phase="1" title="Phase 1: Movement and Jumping">
+          <span class="phase-num">1</span> Move &amp; Jump
+        </button>
+        <button class="phase-tab" data-phase="2" title="Phase 2: Adjust Micrometer to Target">
+          <span class="phase-num">2</span> Micrometer
+        </button>
+        <button class="phase-tab" data-phase="3" title="Phase 3: Connect Magnetic Bridge">
+          <span class="phase-num">3</span> Magnet Bridge
+        </button>
+        <button class="phase-tab" data-phase="4" title="Phase 4: Activate Hydroelectric Turbine">
+          <span class="phase-num">4</span> Hydro Turbine
+        </button>
+      </nav>
+
+      <!-- Global Working Buttons -->
+      <div class="top-actions">
+        <button id="btnBeginner" class="action-btn beginner-on" title="Unlimited energy and helpful hints (no idle drain)">
+          🛡 Beginner: ON (∞)
+        </button>
+        <button id="btnPause" class="action-btn" title="Pause or Resume game (P)">⏸ Pause</button>
+        <button id="btnRestartPhase" class="action-btn" title="Restart current phase">↺ Retry Phase</button>
+        <button id="btnRestartLevel" class="action-btn warn" title="Restart Level 1 from Phase 1">↻ Restart Lvl 1</button>
+        <button id="btnSound" class="action-btn active" title="Toggle sound effects">🔊 Sound</button>
+        <button id="btnGuide" class="action-btn" title="Open Beginner Guide">? Guide</button>
+      </div>
+    </header>
+
+    <!-- Top Status Strip: Energy (No Idle Drain), Objective & Score -->
+    <section class="status-row" aria-label="Player Status and Objective">
+      <div class="status-card energy-card">
+        <div class="card-top">
+          <span class="card-label">⚡ DYNAMO ENERGY</span>
+          <span id="energyBadge" class="badge badge-green">NO IDLE DRAIN</span>
+        </div>
+        <div class="energy-bar-wrap">
+          <div class="energy-track">
+            <div id="energyFill" class="energy-fill" style="width: 100%"></div>
+          </div>
+          <strong id="energyText" class="mono">∞ 100%</strong>
+        </div>
+      </div>
+
+      <div class="status-card objective-card">
+        <div class="card-top">
+          <span class="card-label">🎯 NEXT OBJECTIVE</span>
+          <span id="phaseBadge" class="badge badge-sky">PHASE 1 OF 4</span>
+        </div>
+        <p id="objectiveText" class="objective-text">
+          Use ← / → (or A / D) to move and Space / ↑ to jump to the glowing Micrometer Bench!
+        </p>
+      </div>
+
+      <div class="status-card stats-card">
+        <div class="card-top">
+          <span class="card-label">🏆 LEVEL 1 PROGRESS</span>
+          <span id="starsBadge" class="badge badge-gold">★ 0 / 4 PHASES</span>
+        </div>
+        <div class="stats-inline">
+          <div><span>ORBS</span><strong id="orbsText" class="mono">0 / 3</strong></div>
+          <div><span>SCORE</span><strong id="scoreText" class="mono">0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Colourful 2D Canvas Stage -->
+    <section class="stage-card" aria-label="2D Game Stage">
+      <div class="canvas-container">
+        <canvas id="gameCanvas" width="1080" height="440" aria-label="Dynamo Micrometer Level 1 Canvas"></canvas>
+
+        <!-- Toast / Feedback Banner -->
+        <div id="feedbackBanner" class="feedback-banner hidden" role="status" aria-live="polite"></div>
+
+        <!-- Pause Overlay -->
+        <div id="pauseOverlay" class="overlay-screen hidden" role="dialog" aria-label="Game Paused">
+          <div class="overlay-box">
+            <h2>⏸ GAME PAUSED</h2>
+            <p>Energy never drains while paused or idle. Take your time!</p>
+            <div class="overlay-btns">
+              <button id="btnResume" class="primary-btn">▶ Resume (P)</button>
+              <button id="btnOverlayRestartPhase" class="action-btn">↺ Retry Phase</button>
+              <button id="btnOverlayRestartLevel" class="action-btn warn">↻ Restart Level 1</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase Complete Banner Overlay -->
+        <div id="phaseClearOverlay" class="overlay-screen hidden" role="dialog" aria-label="Phase Complete">
+          <div class="overlay-box celebration">
+            <h2 id="phaseClearTitle">🎉 PHASE 1 COMPLETE!</h2>
+            <p id="phaseClearDesc">Awesome jumping! Ready for the Micrometer Bench?</p>
+            <div class="overlay-btns">
+              <button id="btnNextPhase" class="primary-btn">Next Phase ➜</button>
+              <button id="btnReplayPhase" class="action-btn">↺ Replay Phase</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Level 1 Complete Overlay -->
+        <div id="levelCompleteOverlay" class="overlay-screen hidden" role="dialog" aria-label="Level 1 Complete">
+          <div class="overlay-box victory">
+            <h2>⚡ LEVEL 1 COMPLETE!</h2>
+            <p>
+              You mastered movement, calibrated the micrometer, built the magnetic bridge, and powered up the hydroelectric turbine!
+            </p>
+            <div class="victory-stats">
+              <div><span>Phases Cleared</span><strong id="finalPhasesText" class="mono">4 / 4</strong></div>
+              <div><span>Total Score</span><strong id="finalScoreText" class="mono">0</strong></div>
+              <div><span>Energy Orbs</span><strong id="finalOrbsText" class="mono">0 / 3</strong></div>
+            </div>
+            <p class="muted-small">Levels 2–5 are not included yet in this build.</p>
+            <div class="overlay-btns">
+              <button id="btnReplayLevel1" class="primary-btn">↻ Play Level 1 Again</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Context-Aware Interactive Control Bar (Changes per Phase!) -->
+      <div class="control-dock">
+        <!-- Phase 1 Controls: Touch/Click Movement & Jump -->
+        <div id="controlsPhase1" class="phase-controls">
+          <div class="ctrl-group">
+            <button id="btnMoveLeft" class="pad-btn" type="button">◀ Move Left (A / ←)</button>
+            <button id="btnMoveRight" class="pad-btn" type="button">Move Right (D / →) ▶</button>
+            <button id="btnJump" class="pad-btn jump-btn" type="button">▲ Jump (Space / W / ↑)</button>
+          </div>
+          <p class="ctrl-tip">
+            <strong>Tip:</strong> Reach the 3 glowing orbs and jump up to the Micrometer Bench door on the right. Falling in water safely returns you to the nearest platform!
+          </p>
+        </div>
+
+        <!-- Phase 2 Controls: Simple Micrometer Adjust, Lock & Check -->
+        <div id="controlsPhase2" class="phase-controls hidden">
+          <div class="ctrl-group wrap">
+            <button class="step-btn" data-delta="-100" type="button">-1.00</button>
+            <button class="step-btn" data-delta="-50" type="button">-0.50</button>
+            <button class="step-btn" data-delta="-10" type="button">-0.10</button>
+            <button class="step-btn fine" data-delta="-1" type="button">-0.01</button>
+            <div class="readout-pill">
+              <span>CURRENT:</span>
+              <strong id="p2CurrentText" class="mono">10.00 mm</strong>
+              <span class="sep">|</span>
+              <span>TARGET:</span>
+              <strong id="p2TargetText" class="mono target-hl">12.45 mm</strong>
+            </div>
+            <button class="step-btn fine" data-delta="1" type="button">+0.01</button>
+            <button class="step-btn" data-delta="10" type="button">+0.10</button>
+            <button class="step-btn" data-delta="50" type="button">+0.50</button>
+            <button class="step-btn" data-delta="100" type="button">+1.00</button>
+          </div>
+          <div class="ctrl-group">
+            <button id="btnP2Ratchet" class="action-btn gold" type="button">⚙ Auto-Step Toward Target</button>
+            <button id="btnP2Lock" class="action-btn" type="button">🔒 Lock Spindle (L)</button>
+            <button id="btnP2Check" class="primary-btn" type="button">✅ Match &amp; Unlock (Enter)</button>
+          </div>
+        </div>
+
+        <!-- Phase 3 Controls: Magnetic Bridge Builder + Walk -->
+        <div id="controlsPhase3" class="phase-controls hidden">
+          <div class="ctrl-group wrap">
+            <button id="btnP3Flip" class="action-btn gold" type="button">🔄 Flip Selected Block (F)</button>
+            <button id="btnP3AutoHint" class="action-btn" type="button">💡 Highlight Next Slot</button>
+            <button id="btnP3MoveLeft" class="pad-btn hidden" type="button">◀ Walk Left</button>
+            <button id="btnP3MoveRight" class="pad-btn jump-btn hidden" type="button">Walk Across Bridge ▶</button>
+          </div>
+          <p id="p3TipText" class="ctrl-tip">
+            <strong>How to Build:</strong> Click or drag a magnetic block from the top tray into an empty bridge slot below. Opposite poles attract (<strong>N ↔ S</strong> turns green). Click a placed block (or press <strong>F</strong>) to flip its poles!
+          </p>
+        </div>
+
+        <!-- Phase 4 Controls: Hydroelectric Turbine Activation -->
+        <div id="controlsPhase4" class="phase-controls hidden">
+          <div class="ctrl-group wrap">
+            <button id="btnP4Valve" class="pad-btn" type="button">🌊 1. Hold to Open Water Valve</button>
+            <button id="btnP4Coil" class="pad-btn jump-btn" type="button">⚡ 2. Engage Dynamo Coils</button>
+            <button id="btnP4Boost" class="primary-btn" type="button">🔋 3. Charge Power Grid (+20%)</button>
+          </div>
+          <p id="p4TipText" class="ctrl-tip">
+            <strong>Step 1 of 3:</strong> Hold <em>Open Water Valve</em> (or press <kbd>→</kbd> / <kbd>Space</kbd>) until water flow reaches 100% and spins the turbine!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clear Beginner Instructions Footer -->
+    <section class="help-panel" aria-label="Beginner Controls and Phase Guide">
+      <div class="help-header">
+        <span class="card-label">📘 LEVEL 1 BEGINNER CONTROLS &amp; HOW TO PLAY</span>
+        <button id="btnToggleHelp" class="action-btn small" type="button">Hide Guide</button>
+      </div>
+      <div id="helpGrid" class="help-grid">
+        <div class="help-item">
+          <h4>Phase 1 — Move &amp; Jump</h4>
+          <p>Use <kbd>←</kbd>/<kbd>→</kbd> (or <kbd>A</kbd>/<kbd>D</kbd>) and <kbd>Space</kbd>/<kbd>↑</kbd> (or the on-screen buttons) to hop across platforms to the Micrometer Bench.</p>
+        </div>
+        <div class="help-item">
+          <h4>Phase 2 — Micrometer Match</h4>
+          <p>Drag the amber thimble, scroll the wheel, or click <code>±1.00 / ±0.10 / ±0.01</code> until the scale matches the target, lock with <kbd>L</kbd>, and click <strong>Match &amp; Unlock</strong>.</p>
+        </div>
+        <div class="help-item">
+          <h4>Phase 3 — Magnetic Bridge</h4>
+          <p>Place 4 magnetic blocks across the river gap so every touching pair attracts (<strong>Red N ↔ Blue S</strong>). Flip any block with a click or <kbd>F</kbd>, then walk across!</p>
+        </div>
+        <div class="help-item">
+          <h4>Phase 4 — Hydro Turbine</h4>
+          <p>1) Open the water sluice gate to spin the turbine, 2) Engage the copper dynamo coils, and 3) Charge the power grid to 100% to complete Level 1!</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Beginner Guide Modal -->
+  <div id="guideModal" class="overlay-screen modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="overlay-box guide-modal-box">
+      <h2 id="guideTitle">⚙ Dynamo Micrometer — Level 1 Guide</h2>
+      <ul class="guide-list">
+        <li><strong>No Continuous Energy Drain:</strong> Your Dynamo Energy never ticks down while you think, read, or pause. In <strong>Beginner Mode (ON)</strong>, energy stays at unlimited <code>∞ 100%</code>.</li>
+        <li><strong>Simple Controls Everywhere:</strong> Every phase supports both keyboard shortcuts and clear clickable on-screen buttons.</li>
+        <li><strong>Micrometer Reading Tip:</strong> Top sleeve lines = <code>1.00 mm</code>, bottom half-lines = <code>0.50 mm</code>, and thimble lines = <code>0.01 mm</code>. Use the 3x Loupe on the right to see the exact line!</li>
+        <li><strong>Magnets Rule:</strong> Opposite poles attract (<strong>N ↔ S</strong> = solid green bridge), while same poles repel (<strong>N–N</strong> or <strong>S–S</strong>).</li>
+      </ul>
+      <div class="overlay-btns">
+        <button id="btnCloseGuide" class="primary-btn">Got It — Let's Play!</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
