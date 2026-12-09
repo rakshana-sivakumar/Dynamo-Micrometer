@@ -563,21 +563,23 @@
     for (const plat of p1.platforms) {
       const overlapX = pl.x + pl.w > plat.x + 4 && pl.x < plat.x + plat.w - 4;
       const nowBottom = pl.y + pl.h;
-      if (overlapX && pl.vy >= 0 && prevBottom <= plat.y + 12 && nowBottom >= plat.y) {
+      if (overlapX && pl.vy >= 0 && prevBottom <= plat.y + 18 && nowBottom >= plat.y) {
         pl.y = plat.y - pl.h;
         pl.vy = 0;
         pl.onGround = true;
-        pl.safeX = clamp(pl.x, plat.x + 12, plat.x + plat.w - pl.w - 12);
+        pl.safeX = clamp(pl.x, plat.x + 14, plat.x + plat.w - pl.w - 14);
         pl.safeY = plat.y - pl.h;
       }
     }
 
     // Safe water bounce-back (beginner-friendly!)
     if (pl.y > H - 22) {
+      spawnParticles(pl.x + pl.w / 2, H - 24, ["#38bdf8", "#bae6fd", "#ffffff"], 12);
       pl.x = pl.safeX;
       pl.y = pl.safeY - 10;
       pl.vx = 0;
       pl.vy = 0;
+      pl.jumpBuf = 0;
       sfx.snap(false);
       showBanner("💦 Safe bounce back to platform! Take your time.", "warn", 1700);
     }
