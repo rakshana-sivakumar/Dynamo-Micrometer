@@ -394,6 +394,7 @@
 
   function completeCurrentPhase(title, desc) {
     if (state.phaseCleared || state.levelWon) return;
+    clearInputs();
     state.completedPhases.add(state.phase);
     state.score += 300;
     if (!state.beginnerMode) {
@@ -409,6 +410,9 @@
       dom.phaseClearOverlay.classList.remove("hidden");
     } else {
       state.levelWon = true;
+      if (window.DynamoProgress) {
+        window.DynamoProgress.saveLevelResult(1, state.score, state.completedPhases.size, true);
+      }
       dom.finalPhasesText.textContent = `${state.completedPhases.size} / 4`;
       dom.finalScoreText.textContent = String(state.score);
       dom.finalOrbsText.textContent = `${state.orbsCollected} / 3`;
@@ -1961,6 +1965,12 @@
       e.preventDefault();
       initPhase(state.phase, false);
       showBanner(`↺ Phase ${state.phase} restarted.`, "good", 1500);
+      return;
+    }
+
+    if (state.phaseCleared && (e.key === "Enter" || e.code === "Space" || e.key === " ")) {
+      e.preventDefault();
+      if (state.phase < 4) initPhase(state.phase + 1, false);
       return;
     }
 
