@@ -79,7 +79,7 @@ const game=document.getElementById("game");
 
 function hud(){
  document.getElementById("score").textContent=score;
- document.getElementById("phase").textContent=(current+1)+" / 4";
+ document.getElementById("phase").textContent=current>=4?"4 / 4 (Done)":(current+1)+" / 4";
  document.getElementById("energy").textContent=energy;
  for(let i=0;i<4;i++)document.getElementById("tab"+i).classList.toggle("active",i===current);
 }
@@ -97,7 +97,9 @@ function show(){
 }
 
 // PHASE 1: POWER PLANT EXPLORER
+let exploreCleanup=null;
 function explorer(){
+ if(exploreCleanup)exploreCleanup();
  game.innerHTML=`
  <h2>Phase 1: Power Plant Explorer</h2>
  <p>Explore the station and collect five glowing energy cells.
@@ -105,9 +107,9 @@ function explorer(){
  Avoid the moving electrical hazards and reach the exit.</p>
  <canvas id="world" width="850" height="360"></canvas>
  <div class="controls">
- <button onclick="moveKey('left')">◀ LEFT</button>
- <button onclick="moveKey('jump')">⬆ JUMP</button>
- <button onclick="moveKey('right')">RIGHT ▶</button>
+ <button type="button" id="l3LeftBtn">◀ LEFT</button>
+ <button type="button" id="l3JumpBtn">⬆ JUMP</button>
+ <button type="button" id="l3RightBtn">RIGHT ▶</button>
  </div>
  <div class="feedback" id="exploreFeedback">Energy cells collected: 0 / 5</div>
  `;
@@ -116,10 +118,13 @@ function explorer(){
  blocks=[{x:0,y:325,w:850,h:35},{x:155,y:270,w:115,h:15},{x:340,y:220,w:120,h:15},{x:535,y:265,w:120,h:15}];
  cells=[{x:205,y:240},{x:390,y:190},{x:585,y:235},{x:710,y:290},{x:470,y:290}];
  collected=0;
+ let invuln=0;
+ let phaseDone=false;
  let hazards=[{x:300,y:306,d:1},{x:650,y:306,d:-1}];
  const pressed={};
  function draw(){
   if(current!==0)return;
+  if(invuln>0)invuln--;
   ctx.clearRect(0,0,850,360);
   ctx.fillStyle="#0b2638";ctx.fillRect(0,0,850,360);
   ctx.fillStyle="#17445a";
@@ -127,12 +132,32 @@ function explorer(){
   ctx.fillStyle="#23647a";
   for(const b of blocks)ctx.fillRect(b.x,b.y,b.w,b.h);
   ctx.fillStyle="#52e9d4";
-  cells.forEach((p,i)=>{if(p){ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill()}});
+  cells.forEach((p)=>{if(p){ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill()}});
   ctx.fillStyle="#ffad49";
-  hazards.forEach(h=>{ctx.fillRect(h.x,h.y,24,18);h.x+=h.d*1.3;if(h.x<270||h.x>730)h.d*=-1});
-  ctx.fillStyle="#58e5a9";ctx.fillRect(800,280,25,45);
+  hazards.forEach(h=>{
+   ctx.fillRect(h.x,h.y,24,18);
+   h.x+=h.d*1.3;
+   if(h.x<270||h.x>730)h.d*=-1;
+   if(invuln===0&&!phaseDone&&player.x+25>h.x&&player.x<h.x+24&&player.y+42>h.y&&player.y<h.y+18){
+    invuln=55;
+    energy=Math.max(0,energy-20);
+    player.vy=-7;
+    player.x=Math.max(10,player.x-(player.x<h.x?28:-28));
+    if(energy<=0){
+     energy=100;
+     player.x=35;player.y=275;player.vy=0;
+     document.getElementById("exploreFeedback").textContent="Energy depleted! Returned to start with 100% backup power.";
+    }else{
+     document.getElementById("exploreFeedback").textContent="⚡ Zapped by hazard! Energy: "+energy+"% (Cells: "+collected+" / 5)";
+    }
+    hud();
+   }
+  });
+  ctx.fillStyle=collected>=5?"#58e5a9":"#94a3b8";ctx.fillRect(800,280,25,45);
+  ctx.globalAlpha=invuln>0&&Math.floor(invuln/5)%2===0?0.45:1;
   ctx.fillStyle="#f7f9ff";ctx.fillRect(player.x,player.y,25,42);
   ctx.fillStyle="#55e5d9";ctx.fillRect(player.x+5,player.y+7,15,8);
+  ctx.globalAlpha=1;
   player.vx=(pressed.left?-3.5:0)+(pressed.right?3.5:0);
   player.x=Math.max(0,Math.min(820,player.x+player.vx));
   player.vy+=.48;player.y+=player.vy;player.on=false;
@@ -148,10 +173,11 @@ function explorer(){
     document.getElementById("exploreFeedback").textContent="Energy cells collected: "+collected+" / 5";
    }
   });
-  if(player.x>790&&collected>=5){
-   stopGame();score+=100;
+  if(player.x>790&&collected>=5&&!phaseDone){
+   phaseDone=true;
+   stopGame();score+=100;hud();
    document.getElementById("exploreFeedback").textContent="Power cells secured! Station entrance unlocked.";
-   setTimeout(next,1200);return;
+   setTimeout(()=>{if(exploreCleanup)exploreCleanup();next();},1200);return;
   }
   animation=requestAnimationFrame(draw);
  }
@@ -167,10 +193,32 @@ function explorer(){
   if(k==="arrowleft"||k==="a")pressed.left=false;
   if(k==="arrowright"||k==="d")pressed.right=false;
  }
+ function onBlur(){pressed.left=false;pressed.right=false;}
  window.addEventListener("keydown",keydown);
  window.addEventListener("keyup",keyup);
- window.addEventListener("blur",()=>{pressed.left=false;pressed.right=false});
- window.moveKey=(k)=>{if(k==="left")pressed.left=true;if(k==="right")pressed.right=true;if(k==="jump"&&player.on)player.vy=-10;setTimeout(()=>{pressed.left=false;pressed.right=false},180)};
+ window.addEventListener("blur",onBlur);
+
+ const bindHold=(id,dir)=>{
+  const el=document.getElementById(id);
+  if(!el)return;
+  const down=(e)=>{e.preventDefault();pressed[dir]=true;};
+  const up=()=>{pressed[dir]=false;};
+  el.addEventListener("pointerdown",down);
+  el.addEventListener("pointerup",up);
+  el.addEventListener("pointerleave",up);
+  el.addEventListener("pointercancel",up);
+ };
+ bindHold("l3LeftBtn","left");
+ bindHold("l3RightBtn","right");
+ const jBtn=document.getElementById("l3JumpBtn");
+ if(jBtn)jBtn.addEventListener("pointerdown",(e)=>{e.preventDefault();if(player.on)player.vy=-10;});
+
+ exploreCleanup=()=>{
+  window.removeEventListener("keydown",keydown);
+  window.removeEventListener("keyup",keyup);
+  window.removeEventListener("blur",onBlur);
+  exploreCleanup=null;
+ };
  draw();
 }
 
