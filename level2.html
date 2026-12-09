@@ -362,15 +362,16 @@ function placeGearInSlot(size,slot){
 // ------------------------------------------------
 // PHASE 3: MOVING SHAFT MICROMETER MEASUREMENT
 // ------------------------------------------------
-let shaftTarget=0.50,shaftReading=0.20,shaftRound=0;
+let shaftTarget=0.50,shaftReading=0.20,shaftRound=0,shaftLockBusy=false;
 
 function phaseThree(){
  shaftRound=0;
  shaftTarget=0.50;
  shaftReading=0.20;
+ shaftLockBusy=false;
  game.innerHTML=`
  <h2>Phase 3: Micrometer Measurement Run</h2>
- <p>Moving shafts are arriving on the conveyor. Adjust the micrometer reading and lock it when it matches the target measurement. Complete three shafts.</p>
+ <p>Moving shafts are arriving on the conveyor. Adjust the micrometer reading within ±0.02 mm of the target and lock it. Complete three shafts.</p>
  <div class="conveyor"><div class="shaft"></div></div>
  <div class="machine">
   <h3>MICROMETER MEASUREMENT STATION</h3>
@@ -378,43 +379,68 @@ function phaseThree(){
   <div class="measure-display" id="targetMeasure">0.50 mm</div>
   <p>Your micrometer reading</p>
   <div class="measure-display" id="shaftRead">0.20 mm</div>
-  <input id="measureSlider" type="range" min="0" max="100" value="20" oninput="changeMeasure(this.value)">
-  <div><button onclick="lockMeasurement()">LOCK SHAFT MEASUREMENT</button></div>
+  <input id="measureSlider" type="range" min="0" max="100" value="20" oninput="changeMeasure(this.value)" aria-label="Micrometer reading in hundredths of a millimeter">
+  <div class="controls">
+   <button type="button" onclick="nudgeMeasure(-5)">-0.05 mm</button>
+   <button type="button" onclick="nudgeMeasure(-1)">-0.01 mm</button>
+   <button type="button" onclick="nudgeMeasure(1)">+0.01 mm</button>
+   <button type="button" onclick="nudgeMeasure(5)">+0.05 mm</button>
+  </div>
+  <div><button type="button" id="lockShaftBtn" onclick="lockMeasurement()">LOCK SHAFT MEASUREMENT</button></div>
   <p id="shaftProgress">Shaft 1 of 3</p>
  </div>
- <div class="feedback" id="measureMessage">Move the slider to adjust the micrometer.</div>
+ <div class="feedback" id="measureMessage">Move the slider or use the ± buttons to adjust the micrometer.</div>
  `;
 }
 
 function changeMeasure(value){
- shaftReading=value/100;
+ shaftReading=Math.max(0,Math.min(100,Number(value)))/100;
  document.getElementById("shaftRead").textContent=shaftReading.toFixed(2)+" mm";
 }
 
+function nudgeMeasure(deltaHundredths){
+ if(shaftLockBusy)return;
+ const slider=document.getElementById("measureSlider");
+ if(!slider)return;
+ const next=Math.max(0,Math.min(100,Math.round(shaftReading*100)+deltaHundredths));
+ slider.value=String(next);
+ changeMeasure(next);
+}
+
 function lockMeasurement(){
+ if(shaftLockBusy)return;
  const message=document.getElementById("measureMessage");
- if(Math.abs(shaftReading-shaftTarget)<=0.02){
+ const diff=shaftTarget-shaftReading;
+ if(Math.abs(diff)<=0.02){
+  shaftLockBusy=true;
+  const btn=document.getElementById("lockShaftBtn");
+  if(btn)btn.disabled=true;
   shaftRound++;
   score+=50;
-  document.getElementById("score").textContent=score;
+  hud();
   message.textContent="Accurate measurement! Shaft accepted.";
   if(shaftRound===3){
    missions++;
    score+=100;
+   hud();
    setTimeout(nextPhase,1200);
   }else{
-   shaftTarget=[0.72,0.35,0.86][shaftRound-1];
+   shaftTarget=[0.72,0.35][shaftRound-1];
    shaftReading=0.20;
    setTimeout(()=>{
+    if(phase!==2)return;
     document.getElementById("targetMeasure").textContent=shaftTarget.toFixed(2)+" mm";
-    document.getElementById("measureSlider").value=20;
+    document.getElementById("measureSlider").value="20";
     document.getElementById("shaftRead").textContent="0.20 mm";
     document.getElementById("shaftProgress").textContent="Shaft "+(shaftRound+1)+" of 3";
     message.textContent="Next shaft has arrived! Measure it.";
+    if(btn)btn.disabled=false;
+    shaftLockBusy=false;
    },800);
   }
  }else{
-  message.textContent="Measurement not accurate. Adjust the slider and try again.";
+  const dir=diff>0?"Too low":"Too high";
+  message.textContent=dir+" by "+Math.abs(diff).toFixed(2)+" mm. Adjust to "+shaftTarget.toFixed(2)+" mm and try again.";
  }
 }
 
