@@ -299,6 +299,19 @@
     if (stroke) ctx.stroke();
   }
 
+  function clearInputs() {
+    state.keys.left = false;
+    state.keys.right = false;
+    state.keys.jump = false;
+    state.keys.valve = false;
+    state.pointerInput.left = false;
+    state.pointerInput.right = false;
+    state.pointerInput.valve = false;
+    [dom.btnMoveLeft, dom.btnMoveRight, dom.btnP3MoveLeft, dom.btnP3MoveRight, dom.btnP4Valve].forEach((b) => {
+      if (b) b.classList.remove("held");
+    });
+  }
+
   // --------------------------------------------------------------------------
   // Phase Initialization & Reset
   // --------------------------------------------------------------------------
@@ -308,6 +321,7 @@
     state.phaseCleared = false;
     state.levelWon = false;
     state.particles = [];
+    clearInputs();
 
     dom.pauseOverlay.classList.add("hidden");
     dom.phaseClearOverlay.classList.add("hidden");
@@ -359,6 +373,8 @@
       state.p3.player = { x: 85, y: 266, w: 34, h: 44, vx: 0, vy: 0, facing: 1, onGround: true, walkTime: 0 };
       dom.btnP3MoveLeft.classList.add("hidden");
       dom.btnP3MoveRight.classList.add("hidden");
+      dom.p3TipText.innerHTML =
+        '<strong>How to Build:</strong> Click or drag a magnetic block from the top tray into an empty bridge slot below. Opposite poles attract (<strong>N ↔ S</strong> turns green). Click a placed block (or press <strong>F</strong>) to flip its poles!';
     }
 
     // Reset Phase 4
@@ -369,6 +385,8 @@
       state.p4.coilsEngaged = false;
       state.p4.gridPower = 0;
       state.p4.waterDrops = [];
+      dom.btnP4Coil.disabled = true;
+      dom.btnP4Boost.disabled = true;
     }
 
     updatePhaseUI();
@@ -1954,6 +1972,7 @@
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") state.keys.right = false;
     if (e.code === "Space" || e.key === "ArrowUp" || e.key === "w" || e.key === "W") state.keys.valve = false;
   });
+  window.addEventListener("blur", clearInputs);
 
   // --------------------------------------------------------------------------
   // Main 60 FPS Game Loop (Zero Idle Energy Drain!)
