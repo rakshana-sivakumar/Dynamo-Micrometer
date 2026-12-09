@@ -154,6 +154,64 @@ header p{
  background:#83f4ff;
 }
 
+.card.locked{
+ border-color:#264257;
+ opacity:.9;
+}
+
+.card-badge{
+ display:inline-block;
+ font-size:11px;
+ font-weight:bold;
+ padding:4px 9px;
+ border-radius:999px;
+ margin-bottom:10px;
+ letter-spacing:.04em;
+}
+
+.badge-done{background:rgba(34,197,94,.18);color:#86efac;border:1px solid rgba(34,197,94,.45)}
+.badge-open{background:rgba(56,189,248,.18);color:#7dd3fc;border:1px solid rgba(56,189,248,.45)}
+.badge-lock{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.35)}
+
+.play.secondary{
+ background:#15344d;
+ color:#d7ecf8;
+ border:1px solid #356784;
+ margin-top:8px;
+ font-size:13px;
+ padding:9px;
+}
+
+.play.secondary:hover{
+ background:#1e486a;
+}
+
+.reset-wrap{
+ text-align:center;
+ margin-top:24px;
+}
+
+.reset-btn{
+ background:#1a2d42;
+ color:#fda4af;
+ border:1px solid rgba(251,113,133,.45);
+ padding:10px 18px;
+ border-radius:9px;
+ font-weight:bold;
+ cursor:pointer;
+}
+
+.reset-btn:hover{
+ background:#2b1c2a;
+}
+
+.score-line{
+ color:#fde68a;
+ font-size:13px;
+ font-weight:bold;
+ margin-top:6px;
+}
+
 footer{
  text-align:center;
  padding:30px 15px;
@@ -191,68 +249,28 @@ footer{
 
  <div class="stats">
   <div class="stat">
-   <strong>5</strong>
-   <span>GAME LEVELS</span>
+   <strong id="statLevels">0 / 5</strong>
+   <span>LEVELS COMPLETED</span>
   </div>
   <div class="stat">
-   <strong>20</strong>
-   <span>GAME PHASES</span>
+   <strong id="statPhases">0 / 20</strong>
+   <span>PHASES CLEARED</span>
   </div>
   <div class="stat">
-   <strong>100%</strong>
-   <span>LEVELS AVAILABLE</span>
+   <strong id="statScore">0</strong>
+   <span>TOTAL BEST SCORE</span>
+  </div>
+  <div class="stat">
+   <strong id="statUnlocked">Level 1</strong>
+   <span id="statPercent">0% COMPLETE</span>
   </div>
  </div>
 </section>
 
 <div class="container">
- <div class="levels">
-
-  <div class="card">
-   <div class="level-icon">🔬</div>
-   <h3>Level 1</h3>
-   <p>Precision Workshop</p>
-   <div class="phase">4 Engineering Phases</div>
-   <div class="progress-bg"><div class="progress-fill"></div></div>
-   <a class="play" href="index.html">▶ PLAY LEVEL 1</a>
-  </div>
-
-  <div class="card">
-   <div class="level-icon">⚙️</div>
-   <h3>Level 2</h3>
-   <p>Mechanical Adventure</p>
-   <div class="phase">4 Engineering Phases</div>
-   <div class="progress-bg"><div class="progress-fill"></div></div>
-   <a class="play" href="level2.html">▶ PLAY LEVEL 2</a>
-  </div>
-
-  <div class="card">
-   <div class="level-icon">⚡</div>
-   <h3>Level 3</h3>
-   <p>Dynamo Power Station</p>
-   <div class="phase">4 Engineering Phases</div>
-   <div class="progress-bg"><div class="progress-fill"></div></div>
-   <a class="play" href="level3.html">▶ PLAY LEVEL 3</a>
-  </div>
-
-  <div class="card">
-   <div class="level-icon">🛠️</div>
-   <h3>Level 4</h3>
-   <p>Quality Inspection Laboratory</p>
-   <div class="phase">4 Engineering Phases</div>
-   <div class="progress-bg"><div class="progress-fill"></div></div>
-   <a class="play" href="level4.html">▶ PLAY LEVEL 4</a>
-  </div>
-
-  <div class="card">
-   <div class="level-icon">🏆</div>
-   <h3>Level 5</h3>
-   <p>Ultimate Engineering Factory</p>
-   <div class="phase">4 Engineering Phases</div>
-   <div class="progress-bg"><div class="progress-fill"></div></div>
-   <a class="play" href="level5.html">▶ PLAY LEVEL 5</a>
-  </div>
-
+ <div class="levels" id="levelsGrid"></div>
+ <div class="reset-wrap">
+  <button type="button" class="reset-btn" id="btnResetProgress">↻ Reset Saved Progress</button>
  </div>
 </div>
 
@@ -262,5 +280,69 @@ footer{
 </footer>
 
 <script src="shared.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  function renderDashboard() {
+    if (!window.DynamoProgress || !window.DYNAMO_CONFIG) return;
+    const stats = window.DynamoProgress.getStats();
+    const progress = window.DynamoProgress.getProgress();
+
+    document.getElementById("statLevels").textContent = stats.completedLevels + " / " + stats.totalLevels;
+    document.getElementById("statPhases").textContent = stats.completedPhases + " / " + stats.totalPhases;
+    document.getElementById("statScore").textContent = String(stats.totalScore);
+    document.getElementById("statUnlocked").textContent = "Level " + stats.unlockedLevel;
+    document.getElementById("statPercent").textContent = stats.completionPercent + "% COMPLETE";
+
+    const grid = document.getElementById("levelsGrid");
+    grid.innerHTML = "";
+
+    window.DYNAMO_CONFIG.levels.forEach((lvl) => {
+      const entry = progress.levels[lvl.id];
+      const unlocked = window.DynamoProgress.isLevelUnlocked(lvl.id);
+      const phasesDone = entry.completed ? 4 : entry.phasesCompleted;
+      const pct = Math.round((phasesDone / 4) * 100);
+
+      const card = document.createElement("article");
+      card.className = "card" + (unlocked ? "" : " locked");
+
+      let badgeHtml = "";
+      if (entry.completed) {
+        badgeHtml = '<span class="card-badge badge-done">✓ COMPLETED</span>';
+      } else if (unlocked) {
+        badgeHtml = '<span class="card-badge badge-open">▶ UNLOCKED</span>';
+      } else {
+        badgeHtml = '<span class="card-badge badge-lock">🔒 LOCKED (Complete Lvl ' + (lvl.id - 1) + ')</span>';
+      }
+
+      const actionHtml = unlocked
+        ? '<a class="play" href="' + lvl.url + '">' + (entry.completed ? "↻ REPLAY LEVEL " + lvl.id : "▶ PLAY LEVEL " + lvl.id) + "</a>"
+        : '<a class="play secondary" href="' + lvl.url + '">Practice Level ' + lvl.id + " Directly</a>";
+
+      card.innerHTML =
+        badgeHtml +
+        '<div class="level-icon">' + lvl.icon + "</div>" +
+        "<h3>" + lvl.shortTitle + ": " + lvl.title + "</h3>" +
+        "<p>" + lvl.description + "</p>" +
+        '<div class="phase">' + phasesDone + " / 4 Phases Cleared (" + pct + "%)</div>" +
+        '<div class="score-line">Best Score: ' + entry.bestScore + " pts</div>" +
+        '<div class="progress-bg"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+        actionHtml;
+
+      grid.appendChild(card);
+    });
+  }
+
+  document.getElementById("btnResetProgress").addEventListener("click", () => {
+    const ok = window.confirm("Reset all saved Dynamo Micrometer progress and scores? This cannot be undone.");
+    if (!ok) return;
+    window.DynamoProgress.resetProgress();
+    renderDashboard();
+  });
+
+  renderDashboard();
+})();
+</script>
 </body>
 </html>
