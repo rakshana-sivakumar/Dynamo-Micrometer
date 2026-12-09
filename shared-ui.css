@@ -1,0 +1,137 @@
+/* ==========================================================================
+   Dynamo Micrometer — Shared Interface Components & Navigation Theme
+   ========================================================================== */
+
+:root {
+  --dynamo-nav-bg: rgba(9, 21, 39, 0.94);
+  --dynamo-nav-border: rgba(56, 189, 248, 0.35);
+  --dynamo-accent: #22d3ee;
+  --dynamo-accent-strong: #0ea5e9;
+  --dynamo-emerald: #22c55e;
+  --dynamo-gold: #fbbf24;
+  --dynamo-coral: #fb7185;
+  --dynamo-font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+body {
+  font-family: var(--dynamo-font);
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.dynamo-global-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 5%;
+  background: var(--dynamo-nav-bg);
+  border-bottom: 1px solid var(--dynamo-nav-border);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(8px);
+}
+
+.dynamo-global-nav .nav-brand {
+  color: #67e8f9;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 0.96rem;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dynamo-global-nav .nav-brand:hover {
+  color: #cffafe;
+}
+
+.dynamo-global-nav .nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dynamo-global-nav .nav-link {
+  color: #cbd5e1;
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(21, 43, 77, 0.65);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.dynamo-global-nav .nav-link:hover {
+  color: #ffffff;
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 165, 233, 0.25);
+}
+
+.dynamo-global-nav .nav-link.active {
+  color: #062133;
+  background: linear-gradient(135deg, #38bdf8, #22d3ee);
+  border-color: #7dd3fc;
+}
+
+.dynamo-action-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.dynamo-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  padding: 10px 18px;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  background: #15344d;
+  color: #e2e8f0;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.dynamo-link-btn:hover {
+  background: #1d4668;
+  color: #ffffff;
+}
+
+.dynamo-link-btn.primary {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #ffffff;
+  border-color: rgba(134, 239, 172, 0.6);
+}
+
+.dynamo-link-btn.primary:hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 640px) {
+  .dynamo-global-nav {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .dynamo-global-nav .nav-link {
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
+}
