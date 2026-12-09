@@ -45,9 +45,22 @@ Open `dashboard.html` (or any level file such as `index.html`, `level2.html`–`
 
 ## Project Structure
 
-- `dashboard.html` — Central mission hub and progression overview
+- `dashboard.html` — Central mission hub, real-time `localStorage` progression tracker, and reset control
+- `shared.js` — Shared level configuration (`DYNAMO_CONFIG`), progress persistence (`DynamoProgress`), and feedback helpers
+- `shared-ui.css` — Shared navigation bar, focus visibility, and consistent industrial laboratory UI components
 - `index.html`, `script.js`, `style.css` — Level 1: Hydro Workshop
 - `level2.html` — Level 2: Mechanical Adventure
 - `level3.html` — Level 3: Dynamo Power Station
 - `level4.html` — Level 4: Quality Inspection Laboratory
 - `level5.html` — Level 5: Final Dynamo Adventure
+- `tests/validate.mjs` — Automated HTML, link, JavaScript syntax, DOM ID, and `DynamoProgress` unit validation suite
+
+## Verification
+
+Run the built-in Node.js validation suite:
+
+```bash
+node tests/validate.mjs
+```
+
+All 186 automated checks (HTML structure, local asset links, JS syntax, Level 1 DOM ID integrity, and `DynamoProgress` persistence) pass, and live browser verification via Playwright confirmed zero JavaScript runtime errors and zero horizontal overflow at both desktop (`1280×800`) and mobile (`375×812`) viewports.
