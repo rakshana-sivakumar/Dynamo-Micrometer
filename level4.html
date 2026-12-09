@@ -80,7 +80,13 @@ function hud(){
  for(let i=0;i<4;i++)document.getElementById("tab"+i).classList.toggle("active",i===phase);
 }
 function stop(){if(animation)cancelAnimationFrame(animation);animation=null}
-function next(){stop();phase++;hud();show()}
+function next(){
+ stop();phase++;
+ if(phase<4&&window.DynamoProgress){
+  window.DynamoProgress.saveLevelResult(4,score,phase,false);
+ }
+ hud();show();
+}
 function show(){
  hud();
  if(phase===0)conveyor();

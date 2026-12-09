@@ -101,6 +101,9 @@ function hud(){
 function nextPhase(){
  phase++;
  if(phase>=4){finish();return}
+ if(window.DynamoProgress){
+  window.DynamoProgress.saveLevelResult(2,score,missions,false);
+ }
  hud();
  showPhase();
 }

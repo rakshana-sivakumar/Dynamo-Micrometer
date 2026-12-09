@@ -209,7 +209,7 @@ function draw(){
   if(!g.taken){
    drawGear(g.x,g.y);
    if(Math.abs(player.x+21-g.x)<28&&Math.abs(player.y+21-g.y)<28){
-    g.taken=true;score++;scoreText.textContent=score;
+    g.taken=true;score++;scoreText.textContent=score;addPoints(50);
     message.textContent="Great! You collected a gear!";
    }
   }
@@ -264,7 +264,14 @@ function showPhase(n){
  document.getElementById("phase2").classList.toggle("hidden",n!==2);
  document.getElementById("phase3").classList.toggle("hidden",n!==3);
  document.getElementById("phase4").classList.toggle("hidden",n!==4);
- document.getElementById("nextBtn").classList.add("hidden");
+ const nextBtn=document.getElementById("nextBtn");
+ nextBtn.classList.add("hidden");
+ nextBtn.textContent="NEXT PHASE ➜";
+ nextBtn.onclick=nextPhase;
+
+ if(n>1&&window.DynamoProgress){
+  window.DynamoProgress.saveLevelResult(5,points,n-1,false);
+ }
 
  if(n===1){
   document.getElementById("title").textContent="Phase 1: Gear Collector";
@@ -275,6 +282,15 @@ function showPhase(n){
  if(n===2)startMatching();
  if(n===3)startMeter();
  if(n===4)startFinal();
+}
+
+function restartLevel5(){
+ score=0;points=0;
+ scoreText.textContent="0";
+ if(pointsText)pointsText.textContent="0";
+ player={x:55,y:130};
+ gears.forEach(g=>{g.taken=false;});
+ showPhase(1);
 }
 
 function nextPhase(){
@@ -310,6 +326,7 @@ function startMatching(){
      first.card.classList.remove("selected");
      card.classList.remove("selected");
      matched++;
+     addPoints(75);
      message.textContent="Correct match!";
      selected=null;
      if(matched===3){

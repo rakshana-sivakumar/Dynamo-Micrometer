@@ -85,7 +85,11 @@ function hud(){
 }
 function stopGame(){if(animation)cancelAnimationFrame(animation);animation=null;}
 function next(){
- stopGame();current++;hud();show();
+ stopGame();current++;
+ if(current<4&&window.DynamoProgress){
+  window.DynamoProgress.saveLevelResult(3,score,current,false);
+ }
+ hud();show();
 }
 function show(){
  hud();

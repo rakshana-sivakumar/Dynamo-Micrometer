@@ -405,6 +405,9 @@
 
     if (state.phase < 4) {
       state.phaseCleared = true;
+      if (window.DynamoProgress) {
+        window.DynamoProgress.saveLevelResult(1, state.score, state.completedPhases.size, false);
+      }
       dom.phaseClearTitle.textContent = title;
       dom.phaseClearDesc.textContent = desc;
       dom.phaseClearOverlay.classList.remove("hidden");
