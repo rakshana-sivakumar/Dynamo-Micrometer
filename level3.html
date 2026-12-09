@@ -284,36 +284,71 @@ function circuits(){
 function voltagePhase(){
  voltage=40;
  let stable=0;
+ let done=false;
  game.innerHTML=`
  <h2>Phase 3: Voltage Control Room</h2>
- <p>The generator is producing unstable voltage. Adjust its output and keep it between <b>110 V and 130 V</b> to stabilize the station.</p>
+ <p>The generator is producing unstable voltage. Adjust its output into the safe zone (<b>110 V – 130 V</b>) and check stability 5 times.</p>
  <div class="tile">
   <div class="reading" id="voltageReading">40 V</div>
-  <div class="meter"><span id="voltageBar"></span></div>
+  <div class="meter"><span id="voltageBar" style="width:20%;background:#fde047"></span></div>
+  <p id="voltageZoneText">Status: Too Low (target 110–130 V)</p>
   <p id="stability">Stability: 0 / 5</p>
-  <button onclick="changeVoltage(-5)">− Reduce</button>
-  <button onclick="changeVoltage(5)">+ Increase</button>
-  <button onclick="holdVoltage()">Check Stability</button>
+  <button type="button" onclick="changeVoltage(-10)">−10 V</button>
+  <button type="button" onclick="changeVoltage(-5)">−5 V</button>
+  <button type="button" onclick="changeVoltage(5)">+5 V</button>
+  <button type="button" onclick="changeVoltage(10)">+10 V</button>
+  <div style="margin-top:8px"><button type="button" id="checkVoltBtn" onclick="holdVoltage()">Check Stability</button></div>
  </div>
- <div class="feedback" id="voltageFeedback">Adjust the generator output.</div>
+ <div class="feedback" id="voltageFeedback">Adjust the generator output into 110–130 V.</div>
  `;
  window.changeVoltage=(n)=>{
+  if(done)return;
   voltage=Math.max(0,Math.min(200,voltage+n));
-  document.getElementById("voltageReading").textContent=voltage+" V";
-  document.getElementById("voltageBar").style.width=(voltage/2)+"%";
+  const inZone=voltage>=110&&voltage<=130;
+  const readingEl=document.getElementById("voltageReading");
+  const barEl=document.getElementById("voltageBar");
+  const zoneEl=document.getElementById("voltageZoneText");
+  if(readingEl){
+   readingEl.textContent=voltage+" V";
+   readingEl.style.color=inZone?"#53ebc5":voltage<110?"#fde047":"#fda4af";
+  }
+  if(barEl){
+   barEl.style.width=(voltage/2)+"%";
+   barEl.style.background=inZone?"#41e2b4":voltage<110?"#fde047":"#fb7185";
+  }
+  if(zoneEl){
+   zoneEl.textContent=inZone
+    ?"Status: SAFE OPERATING ZONE (110–130 V)"
+    :voltage<110
+     ?"Status: Too Low (increase by at least "+(110-voltage)+" V)"
+     :"Status: Too High (reduce by at least "+(voltage-130)+" V)";
+  }
  };
  window.holdVoltage=()=>{
+  if(done)return;
   const f=document.getElementById("voltageFeedback");
   if(voltage>=110&&voltage<=130){
    stable++;
    score+=20;
+   hud();
    document.getElementById("stability").textContent="Stability: "+stable+" / 5";
-   f.textContent="Stable output! Keep it in range.";
-   if(stable>=5){score+=100;setTimeout(next,1000)}
+   f.style.color="#54e8bb";
+   f.textContent="Stable output! ("+stable+" / 5)";
+   if(stable>=5){
+    done=true;
+    const btn=document.getElementById("checkVoltBtn");
+    if(btn)btn.disabled=true;
+    score+=100;hud();
+    f.textContent="Voltage stabilized! Advancing to Rescue...";
+    setTimeout(next,1000);
+   }
   }else{
    stable=0;
    document.getElementById("stability").textContent="Stability: 0 / 5";
-   f.textContent="Voltage outside the safe range. Adjust it.";
+   f.style.color="#fda4af";
+   f.textContent=voltage<110
+    ?"Voltage too low ("+voltage+" V). Increase into 110–130 V."
+    :"Voltage too high ("+voltage+" V). Reduce into 110–130 V.";
   }
  };
 }
