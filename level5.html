@@ -76,6 +76,14 @@ canvas{
 <p id="instruction">Move your robot in all four directions and collect every glowing gear.</p>
 
 <canvas id="canvas" width="800" height="300"></canvas>
+<div id="phase1Controls" style="margin-top:10px">
+ <div><button type="button" id="l5UpBtn">▲ UP</button></div>
+ <div>
+  <button type="button" id="l5LeftBtn">◀ LEFT</button>
+  <button type="button" id="l5DownBtn">▼ DOWN</button>
+  <button type="button" id="l5RightBtn">RIGHT ▶</button>
+ </div>
+</div>
 <div id="message">Use arrow keys or W, A, S, D to move.</div>
 
 <div id="phase2" class="hidden">
@@ -223,12 +231,30 @@ document.addEventListener("keyup",e=>{
  const k=e.key.toLowerCase();
  keys[k]=false;
 });
+window.addEventListener("blur",()=>{keys={};});
+
+function bindL5Hold(id,key){
+ const el=document.getElementById(id);
+ if(!el)return;
+ const down=(e)=>{e.preventDefault();keys[key]=true;};
+ const up=()=>{keys[key]=false;};
+ el.addEventListener("pointerdown",down);
+ el.addEventListener("pointerup",up);
+ el.addEventListener("pointerleave",up);
+ el.addEventListener("pointercancel",up);
+}
+bindL5Hold("l5UpBtn","arrowup");
+bindL5Hold("l5DownBtn","arrowdown");
+bindL5Hold("l5LeftBtn","arrowleft");
+bindL5Hold("l5RightBtn","arrowright");
 
 function showPhase(n){
  cancelAnimationFrame(animation);
  clearInterval(meterTimer);
+ keys={};
  phase=n;phaseNo.textContent=n;
  document.getElementById("canvas").classList.toggle("hidden",n!==1);
+ document.getElementById("phase1Controls").classList.toggle("hidden",n!==1);
  document.getElementById("phase2").classList.toggle("hidden",n!==2);
  document.getElementById("phase3").classList.toggle("hidden",n!==3);
  document.getElementById("phase4").classList.toggle("hidden",n!==4);
