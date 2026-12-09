@@ -169,15 +169,23 @@ function explorer(){
   if(player.y>360){player.x=35;player.y=270;player.vy=0}
   cells.forEach((p,i)=>{
    if(p&&Math.abs(player.x+12-p.x)<20&&Math.abs(player.y+20-p.y)<25){
-    cells[i]=null;collected++;score+=20;
-    document.getElementById("exploreFeedback").textContent="Energy cells collected: "+collected+" / 5";
+    cells[i]=null;collected++;score+=20;energy=Math.min(100,energy+5);
+    hud();
+    document.getElementById("exploreFeedback").textContent=
+     collected>=5
+      ?"All 5 energy cells collected! Head to the green exit door on the right!"
+      :"Energy cells collected: "+collected+" / 5 (+5% Energy)";
    }
   });
-  if(player.x>790&&collected>=5&&!phaseDone){
-   phaseDone=true;
-   stopGame();score+=100;hud();
-   document.getElementById("exploreFeedback").textContent="Power cells secured! Station entrance unlocked.";
-   setTimeout(()=>{if(exploreCleanup)exploreCleanup();next();},1200);return;
+  if(player.x>790&&!phaseDone){
+   if(collected>=5){
+    phaseDone=true;
+    stopGame();score+=100;hud();
+    document.getElementById("exploreFeedback").textContent="Power cells secured! Station entrance unlocked.";
+    setTimeout(()=>{if(exploreCleanup)exploreCleanup();next();},1200);return;
+   }else{
+    document.getElementById("exploreFeedback").textContent="Collect all 5 energy cells before entering! ("+collected+" / 5)";
+   }
   }
   animation=requestAnimationFrame(draw);
  }
