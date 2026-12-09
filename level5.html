@@ -81,7 +81,7 @@ canvas{
 <h2 id="title">Phase 1: Gear Collector</h2>
 <p id="instruction">Move your robot in all four directions and collect every glowing gear.</p>
 
-<canvas id="canvas" width="800" height="300"></canvas>
+<canvas id="canvas" width="800" height="300" aria-label="Level 5 Gear Collector Game Canvas"></canvas>
 <div id="phase1Controls" style="margin-top:10px">
  <div><button type="button" id="l5UpBtn">▲ UP</button></div>
  <div>
@@ -90,7 +90,7 @@ canvas{
   <button type="button" id="l5RightBtn">RIGHT ▶</button>
  </div>
 </div>
-<div id="message">Use arrow keys or W, A, S, D to move.</div>
+<div id="message" aria-live="polite">Use arrow keys or W, A, S, D to move.</div>
 
 <div id="phase2" class="hidden">
  <div id="cards"></div>
@@ -314,8 +314,10 @@ function startMatching(){
  symbols.forEach((s,i)=>chosen.push({s,i,done:false}));
  chosen.sort(()=>Math.random()-.5);
  chosen.forEach((item,i)=>{
-  const card=document.createElement("div");
+  const card=document.createElement("button");
+  card.type="button";
   card.className="card";
+  card.setAttribute("aria-label","Hidden gear card "+(i+1));
   card.textContent="❔";
   card.onclick=()=>{
    if(item.done||card.classList.contains("selected"))return;
