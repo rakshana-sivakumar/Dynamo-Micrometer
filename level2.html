@@ -126,12 +126,38 @@ function phaseOne(){
  <div class="info">Controls: ← → or A/D to move | SPACE or ↑ to jump</div>
  <canvas id="world" width="850" height="390"></canvas>
  <div class="controls">
- <button onclick="startPlatform()">START / RESTART</button>
+ <button type="button" id="l2LeftBtn">◀ LEFT</button>
+ <button type="button" id="l2JumpBtn">▲ JUMP</button>
+ <button type="button" id="l2RightBtn">RIGHT ▶</button>
+ <button type="button" onclick="startPlatform()">↺ RESTART PHASE</button>
  <span id="gearStatus">Gears: 0 / 3</span>
  </div>
- <div class="feedback" id="platformMessage">Press START to begin your mission.</div>
+ <div class="feedback" id="platformMessage">Collect all 3 gears and reach the EXIT gate!</div>
  `;
+ bindTouchControls();
  startPlatform();
+}
+
+function bindTouchControls(){
+ const bindHold=(id,key)=>{
+  const el=document.getElementById(id);
+  if(!el)return;
+  const down=(e)=>{e.preventDefault();keys[key]=true;};
+  const up=()=>{keys[key]=false;};
+  el.addEventListener("pointerdown",down);
+  el.addEventListener("pointerup",up);
+  el.addEventListener("pointerleave",up);
+  el.addEventListener("pointercancel",up);
+ };
+ bindHold("l2LeftBtn","arrowleft");
+ bindHold("l2RightBtn","arrowright");
+ const jumpBtn=document.getElementById("l2JumpBtn");
+ if(jumpBtn){
+  jumpBtn.addEventListener("pointerdown",(e)=>{
+   e.preventDefault();
+   if(phase===0&&player&&player.on){player.vy=-10;player.on=false;}
+  });
+ }
 }
 
 function startPlatform(){
@@ -150,15 +176,15 @@ function startPlatform(){
  keys={};
  gameRunning=true;
  cancelAnimationFrame(animationId);
- requestAnimationFrame(platformLoop);
+ animationId=requestAnimationFrame(platformLoop);
 }
 
 function platformLoop(){
  if(!gameRunning||phase!==0)return;
  frame++;
  player.vx=0;
- if(keys.ArrowLeft||keys.a)player.vx=-3.5;
- if(keys.ArrowRight||keys.d)player.vx=3.5;
+ if(keys.arrowleft||keys.a)player.vx=-3.5;
+ if(keys.arrowright||keys.d)player.vx=3.5;
  player.x+=player.vx;
  player.vy+=0.48;
  player.y+=player.vy;
@@ -180,19 +206,26 @@ function platformLoop(){
    g.taken=true;gearCount++;score+=25;
    document.getElementById("gearStatus").textContent="Gears: "+gearCount+" / 3";
    document.getElementById("score").textContent=score;
+   document.getElementById("platformMessage").textContent=
+    gearCount===3?"All 3 gears collected! Head to the green EXIT gate!":"Gear collected ("+gearCount+" / 3)!";
   }
  }
 
  drawPlatform();
 
- if(player.x>785&&gearCount===3){
-  gameRunning=false;
-  score+=100;missions++;
-  document.getElementById("platformMessage").textContent="Factory escape successful!";
-  setTimeout(nextPhase,1300);
-  return;
+ if(player.x>785){
+  if(gearCount===3){
+   gameRunning=false;
+   score+=100;missions++;
+   hud();
+   document.getElementById("platformMessage").textContent="Factory escape successful!";
+   setTimeout(nextPhase,1300);
+   return;
+  }else{
+   document.getElementById("platformMessage").textContent="Collect all 3 gears before exiting! ("+gearCount+" / 3)";
+  }
  }
- requestAnimationFrame(platformLoop);
+ animationId=requestAnimationFrame(platformLoop);
 }
 
 function drawPlatform(){
@@ -233,13 +266,15 @@ function drawPlatform(){
 }
 
 document.addEventListener("keydown",e=>{
- if(["ArrowLeft","ArrowRight","ArrowUp"," "].includes(e.key))e.preventDefault();
- keys[e.key]=true;
- if((e.key===" "||e.key==="ArrowUp"||e.key==="w")&&phase===0&&player&&player.on){
+ const k=e.key.toLowerCase();
+ if(["arrowleft","arrowright","arrowup"," "].includes(k))e.preventDefault();
+ keys[k]=true;
+ if((k===" "||k==="arrowup"||k==="w")&&phase===0&&player&&player.on){
   player.vy=-10;player.on=false;
  }
 });
-document.addEventListener("keyup",e=>keys[e.key]=false);
+document.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+window.addEventListener("blur",()=>{keys={};});
 
 // ------------------------------------------------
 // PHASE 2: BUILD THE GEAR MACHINE - DRAG AND DROP
