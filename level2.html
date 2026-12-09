@@ -279,56 +279,82 @@ window.addEventListener("blur",()=>{keys={};});
 // ------------------------------------------------
 // PHASE 2: BUILD THE GEAR MACHINE - DRAG AND DROP
 // ------------------------------------------------
-let gearPlaced=0;
+let gearPlaced=0,selectedGearSize=null;
 
 function phaseTwo(){
  gearPlaced=0;
+ selectedGearSize=null;
  game.innerHTML=`
  <h2>Phase 2: Build the Gear Machine</h2>
- <p>The factory machine has lost its gear connections. Drag the three gears into the empty sockets in the correct order: small, medium, then large.</p>
+ <p>The factory machine has lost its gear connections. Drag (or click/tap) the three gears into the empty sockets in order: <b>Small → Medium → Large</b>.</p>
  <div class="machine">
   <h3>GEAR ASSEMBLY UNIT</h3>
   <div class="gear-board">
-   <div class="socket" data-slot="0" ondragover="allowDrop(event)" ondrop="dropGear(event,0)">?</div>
-   <div class="socket" data-slot="1" ondragover="allowDrop(event)" ondrop="dropGear(event,1)">?</div>
-   <div class="socket" data-slot="2" ondragover="allowDrop(event)" ondrop="dropGear(event,2)">?</div>
+   <button type="button" class="socket" data-slot="0" ondragover="allowDrop(event)" ondrop="dropGear(event,0)" onclick="placeGearInSlot(selectedGearSize,0)" aria-label="Socket 1: Small Gear">1<br><small style="font-size:12px">Small</small></button>
+   <button type="button" class="socket" data-slot="1" ondragover="allowDrop(event)" ondrop="dropGear(event,1)" onclick="placeGearInSlot(selectedGearSize,1)" aria-label="Socket 2: Medium Gear">2<br><small style="font-size:12px">Medium</small></button>
+   <button type="button" class="socket" data-slot="2" ondragover="allowDrop(event)" ondrop="dropGear(event,2)" onclick="placeGearInSlot(selectedGearSize,2)" aria-label="Socket 3: Large Gear">3<br><small style="font-size:12px">Large</small></button>
   </div>
   <p id="machineStatus">Machine offline</p>
  </div>
- <h3>Available gears – drag them into the sockets</h3>
+ <h3>Available gears – drag or click to select, then click a socket</h3>
  <div class="gear-board">
-  <div class="gear-piece" draggable="true" id="gearSmall" ondragstart="dragGear(event,'small')">⚙️<br><small>Small</small></div>
-  <div class="gear-piece" draggable="true" id="gearMedium" ondragstart="dragGear(event,'medium')">⚙️<br><small>Medium</small></div>
-  <div class="gear-piece" draggable="true" id="gearLarge" ondragstart="dragGear(event,'large')">⚙️<br><small>Large</small></div>
+  <button type="button" class="gear-piece" draggable="true" id="gearSmall" ondragstart="dragGear(event,'small')" onclick="selectGear('small')">⚙️<br><small>Small</small></button>
+  <button type="button" class="gear-piece" draggable="true" id="gearMedium" ondragstart="dragGear(event,'medium')" onclick="selectGear('medium')">⚙️<br><small>Medium</small></button>
+  <button type="button" class="gear-piece" draggable="true" id="gearLarge" ondragstart="dragGear(event,'large')" onclick="selectGear('large')">⚙️<br><small>Large</small></button>
  </div>
- <div class="feedback" id="gearMessage">Connect the gears to start the machine.</div>
+ <div class="feedback" id="gearMessage">Drag a gear or click a gear to select it.</div>
  `;
 }
 
-function dragGear(e,size){e.dataTransfer.setData("size",size)}
+function selectGear(size){
+ const piece=document.getElementById("gear"+size[0].toUpperCase()+size.slice(1));
+ if(!piece||piece.classList.contains("used"))return;
+ selectedGearSize=size;
+ document.querySelectorAll(".gear-piece").forEach(el=>{el.style.outline="";});
+ piece.style.outline="3px solid #4ae6c3";
+ document.getElementById("gearMessage").textContent="Selected "+size.toUpperCase()+" gear. Now click a matching socket!";
+}
+
+function dragGear(e,size){
+ selectedGearSize=size;
+ e.dataTransfer.setData("size",size);
+}
 function allowDrop(e){e.preventDefault()}
 
 function dropGear(e,slot){
  e.preventDefault();
- const size=e.dataTransfer.getData("size");
+ const size=e.dataTransfer.getData("size")||selectedGearSize;
+ placeGearInSlot(size,slot);
+}
+
+function placeGearInSlot(size,slot){
+ const msg=document.getElementById("gearMessage");
+ if(!size){
+  msg.textContent="Select or drag a gear first!";
+  return;
+ }
  const expected=["small","medium","large"];
+ const socket=document.querySelector('[data-slot="'+slot+'"]');
+ if(!socket||socket.dataset.filled==="true")return;
  if(size!==expected[slot]){
-  document.getElementById("gearMessage").textContent="That gear does not fit this socket. Try another one!";
+  msg.textContent="That "+size+" gear does not fit Socket "+(slot+1)+" (needs "+expected[slot]+").";
   return;
  }
  const piece=document.getElementById("gear"+size[0].toUpperCase()+size.slice(1));
- if(piece.classList.contains("used"))return;
+ if(!piece||piece.classList.contains("used"))return;
  piece.classList.add("used");
- const socket=document.querySelector('[data-slot="'+slot+'"]');
+ piece.style.outline="";
+ selectedGearSize=null;
+ socket.dataset.filled="true";
  socket.innerHTML='<span class="spinning">⚙️</span>';
  socket.style.border="2px solid #4ae6c3";
  gearPlaced++;
- document.getElementById("gearMessage").textContent="Gear connected! "+gearPlaced+" / 3";
+ msg.textContent="Gear connected! "+gearPlaced+" / 3";
  if(gearPlaced===3){
   document.getElementById("machineStatus").textContent="⚡ MACHINE RUNNING!";
   document.getElementById("machineStatus").style.color="#5cf0c3";
   score+=150;missions++;
-  document.getElementById("score").textContent=score;
+  hud();
   setTimeout(nextPhase,1500);
  }
 }
