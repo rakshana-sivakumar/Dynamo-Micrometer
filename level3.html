@@ -233,33 +233,47 @@ function explorer(){
 // PHASE 2: CIRCUIT CONNECTION
 function circuits(){
  connections=[];
- const labels=["Generator","Switch","Transformer","Power Grid"];
+ const components=[
+  {id:0,name:"Generator",icon:"⚙️",desc:"Produces AC power"},
+  {id:1,name:"Switch",icon:"🔘",desc:"Controls circuit flow"},
+  {id:2,name:"Transformer",icon:"🔌",desc:"Steps up voltage"},
+  {id:3,name:"Power Grid",icon:"🏭",desc:"Distributes electricity"}
+ ];
+ const shuffled=[...components].sort(()=>Math.random()-0.5);
  game.innerHTML=`
  <h2>Phase 2: Restore the Electrical Circuit</h2>
- <p>Connect the four power station components in the correct order.
- Choose one component at a time. A correct connection lights up the circuit.</p>
+ <p>Connect the four power station components in power-flow order: <b>Generator → Switch → Transformer → Power Grid</b>.</p>
  <div class="grid" id="circuitGrid"></div>
- <div class="feedback" id="circuitFeedback">Connected: 0 / 4</div>
+ <div class="feedback" id="circuitFeedback">Connected: 0 / 4 • Next: Generator</div>
  `;
  const grid=document.getElementById("circuitGrid");
- labels.forEach((name,i)=>{
+ shuffled.forEach((comp)=>{
   let tile=document.createElement("button");
+  tile.type="button";
   tile.className="tile";
   tile.style.width="100%";
-  tile.innerHTML=["⚙️","🔘","🔌","🏭"][i]+"<br>"+name;
+  tile.innerHTML=comp.icon+"<br><b>"+comp.name+"</b><br><small>"+comp.desc+"</small>";
   tile.onclick=()=>{
-   if(connections.includes(i))return;
-   if(i===connections.length){
-    connections.push(i);tile.classList.add("connected");
+   if(connections.includes(comp.id))return;
+   const fb=document.getElementById("circuitFeedback");
+   if(comp.id===connections.length){
+    connections.push(comp.id);
+    tile.classList.add("connected");
+    tile.disabled=true;
     tile.innerHTML+="<br>✓ CONNECTED";
     score+=25;
-    document.getElementById("circuitFeedback").textContent="Connected: "+connections.length+" / 4";
+    hud();
     if(connections.length===4){
-     document.getElementById("circuitFeedback").textContent="Circuit restored! Power is flowing.";
+     fb.style.color="#54e8bb";
+     fb.textContent="Circuit restored! Power is flowing.";
      energy=100;hud();setTimeout(next,1300);
+    }else{
+     fb.style.color="#54e8bb";
+     fb.textContent="Connected: "+connections.length+" / 4 • Next: "+components[connections.length].name;
     }
    }else{
-    document.getElementById("circuitFeedback").textContent="Not the next component. Follow the power path!";
+    fb.style.color="#fda4af";
+    fb.textContent="Wrong order! Power flows from "+components[connections.length].name+" next.";
    }
   };
   grid.appendChild(tile);
