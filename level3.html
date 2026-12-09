@@ -354,14 +354,14 @@ function voltagePhase(){
 }
 
 // PHASE 4: POWER STATION RESCUE
+const RESCUE_TASKS=[
+ ["⚙️","Start the main rotor","The rotor must begin turning."],
+ ["🔩","Engage the drive shaft","Connect the shaft to the generator."],
+ ["🔋","Charge the energy core","Send stored power to the core."],
+ ["⚡","Restore station power","Complete the final power-up."]
+];
 function rescue(){
  rescueStep=0;
- const tasks=[
-  ["⚙️","Start the main rotor","The rotor must begin turning."],
-  ["🔩","Engage the drive shaft","Connect the shaft to the generator."],
-  ["🔋","Charge the energy core","Send stored power to the core."],
-  ["⚡","Restore station power","Complete the final power-up."]
- ];
  game.innerHTML=`
  <h2>Phase 4: Power Station Rescue</h2>
  <p>The main power station is offline. Complete the four machine operations to restore electricity.</p>
@@ -370,8 +370,9 @@ function rescue(){
   <div style="font-size:40px" id="rescueIcon">⚙️</div>
   <h3 id="rescueTitle"></h3>
   <p id="rescueText"></p>
+  <p id="rescueStepCount">Step 1 of 4</p>
   <div class="meter"><span id="rescueBar"></span></div>
-  <button onclick="rescueAction()">ACTIVATE MACHINE</button>
+  <button type="button" id="rescueBtn" onclick="rescueAction()">ACTIVATE MACHINE</button>
  </div>
  <div class="feedback" id="rescueFeedback">Mission ready.</div>
  `;
@@ -395,44 +396,46 @@ function drawCore(){
    ctx.restore();
    ctx.fillStyle="#d5f7f7";ctx.beginPath();ctx.arc(x,115,12,0,Math.PI*2);ctx.fill();
   }
-  angle+=.025;
+  angle+=.025*(1+rescueStep*0.5);
   animation=requestAnimationFrame(frame);
  }
  frame();
 }
 function showTask(){
- const t=[
- ["⚙️","Start the main rotor","The rotor must begin turning."],
- ["🔩","Engage the drive shaft","Connect the shaft to the generator."],
- ["🔋","Charge the energy core","Send stored power to the core."],
- ["⚡","Restore station power","Complete the final power-up."]
- ];
  if(rescueStep>=4){
   document.getElementById("rescueTitle").textContent="POWER RESTORED!";
   document.getElementById("rescueText").textContent="The Dynamo Power Station is operating again!";
   document.getElementById("rescueIcon").textContent="🌟";
+  document.getElementById("rescueStepCount").textContent="4 / 4 Operations Complete";
   document.getElementById("rescueBar").style.width="100%";
   document.getElementById("rescueFeedback").textContent="Mission accomplished!";
   return;
  }
- document.getElementById("rescueIcon").textContent=t[rescueStep][0];
- document.getElementById("rescueTitle").textContent=t[rescueStep][1];
- document.getElementById("rescueText").textContent=t[rescueStep][2];
+ document.getElementById("rescueIcon").textContent=RESCUE_TASKS[rescueStep][0];
+ document.getElementById("rescueTitle").textContent=RESCUE_TASKS[rescueStep][1];
+ document.getElementById("rescueText").textContent=RESCUE_TASKS[rescueStep][2];
+ document.getElementById("rescueStepCount").textContent="Step "+(rescueStep+1)+" of 4";
  document.getElementById("rescueBar").style.width=(rescueStep*25)+"%";
 }
 function rescueAction(){
  if(rescueStep>=4)return;
+ const completedName=RESCUE_TASKS[rescueStep][1];
  rescueStep++;score+=50;
- document.getElementById("rescueFeedback").textContent="Machine operation successful!";
+ hud();
+ document.getElementById("rescueFeedback").textContent="Completed: "+completedName+"!";
  showTask();
  if(rescueStep===4){
   energy=100;hud();
-  document.querySelector("#game .tile button").disabled=true;
-  setTimeout(()=>{stopGame();finish()},1600);
+  const btn=document.getElementById("rescueBtn");
+  if(btn)btn.disabled=true;
+  setTimeout(()=>{stopGame();finish()},1400);
  }
 }
 function finish(){
  stopGame();current=4;hud();
+ if(window.DynamoProgress){
+  window.DynamoProgress.saveLevelResult(3,score,4,true);
+ }
  game.innerHTML=`
  <div style="text-align:center;padding:30px">
  <div style="font-size:70px">🏆⚡</div>
@@ -440,7 +443,11 @@ function finish(){
  <h1 class="reading">${score} POINTS</h1>
  <p>You explored the power station, restored the circuit,
  stabilized the voltage and brought the Dynamo Generator back online.</p>
- <button onclick="location.reload()">PLAY AGAIN</button>
+ <div class="dynamo-action-row">
+  <a class="dynamo-link-btn primary" href="level4.html">Next: Level 4 ➜</a>
+  <button type="button" onclick="current=0;score=0;energy=100;show()">PLAY AGAIN</button>
+  <a class="dynamo-link-btn" href="dashboard.html">← Dashboard</a>
+ </div>
  </div>`;
 }
 show();
