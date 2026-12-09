@@ -663,10 +663,13 @@
       if (!state.beginnerMode) {
         state.energy = Math.max(10, state.energy - 10);
       }
+      const diff = state.p2.target - state.p2.reading;
+      const direction = diff > 0 ? "Too low" : "Too high";
+      const action = diff > 0 ? "increase" : "decrease";
       showBanner(
-        `Not quite! Current is ${formatMm(state.p2.reading)} mm, Target is ${formatMm(state.p2.target)} mm.`,
+        `${direction} by ${formatMm(Math.abs(diff))} mm! Please ${action} to ${formatMm(state.p2.target)} mm.`,
         "bad",
-        2400
+        2600
       );
       updatePhaseUI();
     }
