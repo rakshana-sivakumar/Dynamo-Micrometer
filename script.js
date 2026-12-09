@@ -1804,6 +1804,7 @@
   dom.btnBeginner.addEventListener("click", () => {
     state.beginnerMode = !state.beginnerMode;
     dom.btnBeginner.classList.toggle("beginner-on", state.beginnerMode);
+    dom.btnBeginner.setAttribute("aria-pressed", String(state.beginnerMode));
     dom.btnBeginner.textContent = state.beginnerMode ? "🛡 Beginner: ON (∞)" : "🛡 Beginner: OFF";
     if (state.beginnerMode) state.energy = 100;
     showBanner(
@@ -1819,8 +1820,10 @@
   function togglePause(force = !state.paused) {
     if (state.phaseCleared || state.levelWon) return;
     state.paused = force;
+    if (state.paused) clearInputs();
     dom.pauseOverlay.classList.toggle("hidden", !state.paused);
     dom.btnPause.classList.toggle("paused", state.paused);
+    dom.btnPause.setAttribute("aria-pressed", String(state.paused));
     dom.btnPause.textContent = state.paused ? "▶ Resume" : "⏸ Pause";
     updatePhaseUI();
   }
@@ -1838,11 +1841,14 @@
   dom.btnReplayPhase.addEventListener("click", () => initPhase(state.phase, false));
   dom.btnReplayLevel1.addEventListener("click", () => initPhase(1, true));
 
-  dom.btnSound.addEventListener("click", () => {
+  function toggleSound() {
     sfx.enabled = !sfx.enabled;
     dom.btnSound.classList.toggle("active", sfx.enabled);
+    dom.btnSound.setAttribute("aria-pressed", String(sfx.enabled));
     dom.btnSound.textContent = sfx.enabled ? "🔊 Sound" : "🔇 Muted";
-  });
+  }
+
+  dom.btnSound.addEventListener("click", toggleSound);
 
   dom.btnGuide.addEventListener("click", () => dom.guideModal.classList.remove("hidden"));
   dom.btnCloseGuide.addEventListener("click", () => dom.guideModal.classList.add("hidden"));
@@ -1865,6 +1871,7 @@
       btn.classList.remove("held");
     };
     btn.addEventListener("pointerdown", down);
+    btn.addEventListener("pointerleave", up);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
   }
@@ -1930,6 +1937,25 @@
     if (e.key === "p" || e.key === "P") {
       e.preventDefault();
       togglePause();
+      return;
+    }
+
+    if (e.key === "Escape" && state.paused) {
+      e.preventDefault();
+      togglePause(false);
+      return;
+    }
+
+    if (e.key === "m" || e.key === "M") {
+      e.preventDefault();
+      toggleSound();
+      return;
+    }
+
+    if ((e.key === "r" || e.key === "R") && !state.paused && !state.phaseCleared && !state.levelWon) {
+      e.preventDefault();
+      initPhase(state.phase, false);
+      showBanner(`↺ Phase ${state.phase} restarted.`, "good", 1500);
       return;
     }
 
