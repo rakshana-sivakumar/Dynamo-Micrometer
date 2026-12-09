@@ -447,48 +447,88 @@ function lockMeasurement(){
 // ------------------------------------------------
 // PHASE 4: ACTIVATE THE DYNAMO CORE
 // ------------------------------------------------
-let rpm=900,stability=0,rpmTimer=null;
+let rpm=900,stability=0,generatorComplete=false;
 
 function phaseFour(){
- rpm=900;stability=0;
+ rpm=900;stability=0;generatorComplete=false;
  game.innerHTML=`
  <h2>Phase 4: Activate the Dynamo Core</h2>
- <p>The factory has stopped working. Bring the generator speed into the green zone and keep it stable to activate the Dynamo Core.</p>
+ <p>The factory has stopped working. Bring the generator speed into the green zone (<b>1450–1550 RPM</b>) and check stability 5 times to activate the Dynamo Core.</p>
  <div class="machine">
   <h3>GENERATOR CONTROL ROOM</h3>
-  <div class="generator" id="rotor">⚙️</div>
-  <div class="rpm" id="rpmValue">900 RPM</div>
-  <p>Required operating range: 1450–1550 RPM</p>
-  <input type="range" min="500" max="2000" value="900" id="rpmSlider" oninput="changeRPM(this.value)">
-  <div class="info">Adjust the speed. Keep it inside the green operating zone.</div>
+  <div class="generator spinning" id="rotor">⚙️</div>
+  <div class="rpm" id="rpmValue" style="color:#fda4af">900 RPM</div>
+  <p>Required operating range: <b>1450–1550 RPM</b></p>
+  <input type="range" min="500" max="2000" value="900" id="rpmSlider" oninput="changeRPM(this.value)" aria-label="Generator RPM">
+  <div class="controls">
+   <button type="button" onclick="nudgeRPM(-50)">-50 RPM</button>
+   <button type="button" onclick="nudgeRPM(-10)">-10 RPM</button>
+   <button type="button" onclick="nudgeRPM(10)">+10 RPM</button>
+   <button type="button" onclick="nudgeRPM(50)">+50 RPM</button>
+  </div>
+  <div class="info" id="rpmZoneInfo">Zone: Too Low (increase to 1450–1550 RPM)</div>
   <div class="measure-display" id="stableCount">Stability: 0 / 5</div>
-  <button onclick="checkGenerator()">CHECK GENERATOR STABILITY</button>
+  <button type="button" id="checkGenBtn" onclick="checkGenerator()">CHECK GENERATOR STABILITY</button>
  </div>
  <div class="feedback" id="dynamoMessage">The generator is waiting for the correct speed.</div>
  `;
+ changeRPM(900);
+}
+
+function nudgeRPM(delta){
+ if(generatorComplete)return;
+ const slider=document.getElementById("rpmSlider");
+ if(!slider)return;
+ const next=Math.max(500,Math.min(2000,rpm+delta));
+ slider.value=String(next);
+ changeRPM(next);
 }
 
 function changeRPM(value){
  rpm=Number(value);
- document.getElementById("rpmValue").textContent=rpm+" RPM";
- document.getElementById("rotor").style.animationDuration=Math.max(.25,1800/rpm)+"ms";
+ const rpmEl=document.getElementById("rpmValue");
+ const rotor=document.getElementById("rotor");
+ const zoneEl=document.getElementById("rpmZoneInfo");
+ const inZone=rpm>=1450&&rpm<=1550;
+ if(rpmEl){
+  rpmEl.textContent=rpm+" RPM";
+  rpmEl.style.color=inZone?"#5cf0c3":rpm<1450?"#fde047":"#fda4af";
+ }
+ if(rotor){
+  rotor.style.animationDuration=Math.max(0.4,1800/rpm).toFixed(2)+"s";
+ }
+ if(zoneEl){
+  zoneEl.textContent=inZone
+   ?"Zone: OPTIMAL GREEN (1450–1550 RPM) — Ready to check!"
+   :rpm<1450
+    ?"Zone: Too Low (increase by at least "+(1450-rpm)+" RPM)"
+    :"Zone: Too High (decrease by at least "+(rpm-1550)+" RPM)";
+ }
 }
 
 function checkGenerator(){
+ if(generatorComplete)return;
  const message=document.getElementById("dynamoMessage");
  if(rpm>=1450&&rpm<=1550){
   stability++;
+  score+=40;
+  hud();
   document.getElementById("stableCount").textContent="Stability: "+stability+" / 5";
-  message.textContent="Excellent! Generator speed is stable.";
+  message.textContent="Excellent! Generator speed is stable ("+stability+" / 5).";
   if(stability>=5){
+   generatorComplete=true;
+   const btn=document.getElementById("checkGenBtn");
+   if(btn)btn.disabled=true;
    score+=200;missions++;
-   document.getElementById("score").textContent=score;
+   hud();
    setTimeout(nextPhase,1200);
   }
  }else{
   stability=0;
   document.getElementById("stableCount").textContent="Stability: 0 / 5";
-  message.textContent="Speed outside the operating range. Adjust it and try again.";
+  message.textContent=rpm<1450
+   ?"Speed too low ("+rpm+" RPM). Increase into 1450–1550 RPM."
+   :"Speed too high ("+rpm+" RPM). Reduce into 1450–1550 RPM.";
  }
 }
 
