@@ -75,7 +75,7 @@ const game=document.getElementById("game");
 
 function hud(){
  document.getElementById("score").textContent=score;
- document.getElementById("phase").textContent=(phase+1)+" / 4";
+ document.getElementById("phase").textContent=phase>=4?"4 / 4 (Done)":(phase+1)+" / 4";
  document.getElementById("inspected").textContent=inspected;
  for(let i=0;i<4;i++)document.getElementById("tab"+i).classList.toggle("active",i===phase);
 }
@@ -317,9 +317,11 @@ function conveyor() {
 
   if (answer === part.quality) {
    score += 50;
-   feedback.textContent = "Correct! " + part.reason;
+   feedback.style.color = "#5ce8bd";
+   feedback.textContent = "✓ Correct! " + part.reason;
   } else {
-   feedback.textContent = "Not quite. " + part.reason;
+   feedback.style.color = "#fda4af";
+   feedback.textContent = "✕ Not quite — " + part.reason;
   }
 
   inspected++;
@@ -358,6 +360,7 @@ function conveyor() {
    document.getElementById("inspectionHint").textContent =
     "Look closely at the component in the inspection zone.";
 
+   feedback.style.color = "#7dd3fc";
    feedback.textContent = "Choose PASS or REJECT.";
 
    document.getElementById("passBtn").disabled = false;
@@ -459,24 +462,24 @@ function detective(){
 
 // PHASE 4: MASTER QUALITY CHALLENGE
 function master(){
- let step=0;
+ let step=0,busy=false;
  const tasks=[
-  ["Rotor Shaft","10.02 mm","10.00 ± 0.10 mm","PASS"],
-  ["Bearing Ring","9.72 mm","10.00 ± 0.10 mm","REJECT"],
-  ["Generator Pin","10.06 mm","10.00 ± 0.10 mm","PASS"],
-  ["Drive Coupling","10.28 mm","10.00 ± 0.10 mm","REJECT"]
+  ["Rotor Shaft","10.02 mm","10.00 ± 0.10 mm","PASS","10.02 mm is within 9.90–10.10 mm."],
+  ["Bearing Ring","9.72 mm","10.00 ± 0.10 mm","REJECT","9.72 mm is below the 9.90 mm minimum."],
+  ["Generator Pin","10.06 mm","10.00 ± 0.10 mm","PASS","10.06 mm is within 9.90–10.10 mm."],
+  ["Drive Coupling","10.28 mm","10.00 ± 0.10 mm","REJECT","10.28 mm exceeds the 10.10 mm maximum."]
  ];
  game.innerHTML=`
  <h2>Phase 4: Master Quality Challenge</h2>
  <p>You are the chief quality inspector. Examine the four final components.
- Compare each measurement with the permitted range and approve or reject it.</p>
+ Compare each measurement with the permitted range (9.90–10.10 mm) and approve or reject it.</p>
  <canvas id="masterCanvas" width="820" height="200"></canvas>
  <div class="box center">
  <h3 id="masterName"></h3>
  <div class="measure" id="masterReading"></div>
  <p id="masterRange"></p>
- <button onclick="masterAnswer('PASS')">✓ APPROVE</button>
- <button onclick="masterAnswer('REJECT')">✕ REJECT</button>
+ <button type="button" id="masterPassBtn" onclick="masterAnswer('PASS')">✓ APPROVE</button>
+ <button type="button" id="masterRejectBtn" onclick="masterAnswer('REJECT')">✕ REJECT</button>
  <div class="feedback" id="masterFeedback">Component 1 of 4</div>
  </div>`;
  const c=document.getElementById("masterCanvas"),ctx=c.getContext("2d");
@@ -498,21 +501,39 @@ function master(){
   document.getElementById("masterName").textContent=tasks[step][0];
   document.getElementById("masterReading").textContent=tasks[step][1];
   document.getElementById("masterRange").textContent="Permitted range: "+tasks[step][2];
-  document.getElementById("masterFeedback").textContent="Component "+(step+1)+" of 4";
+  const fb=document.getElementById("masterFeedback");
+  fb.style.color="#7dd3fc";
+  fb.textContent="Component "+(step+1)+" of 4 — Approve or Reject?";
+  document.getElementById("masterPassBtn").disabled=false;
+  document.getElementById("masterRejectBtn").disabled=false;
+  busy=false;
  }
  update();
  window.masterAnswer=(answer)=>{
-  if(answer===tasks[step][3]){
+  if(busy||phase!==3)return;
+  busy=true;
+  document.getElementById("masterPassBtn").disabled=true;
+  document.getElementById("masterRejectBtn").disabled=true;
+  const fb=document.getElementById("masterFeedback");
+  const expected=tasks[step][3];
+  const reason=tasks[step][4];
+  if(answer===expected){
    score+=100;
-   document.getElementById("masterFeedback").textContent="Correct quality decision!";
+   fb.style.color="#5ce8bd";
+   fb.textContent="✓ Correct! "+reason;
   }else{
-   document.getElementById("masterFeedback").textContent="Incorrect decision. Check the permitted range.";
+   fb.style.color="#fda4af";
+   fb.textContent="✕ Incorrect (should "+expected+"): "+reason;
   }
   inspected++;step++;hud();
-  if(step===4){
-   document.getElementById("masterFeedback").textContent="Master inspection completed!";
-   setTimeout(()=>{stop();phase=4;finish()},1500);
-  }else update();
+  setTimeout(()=>{
+   if(phase!==3)return;
+   if(step===4){
+    fb.style.color="#5ce8bd";
+    fb.textContent="Master inspection completed!";
+    setTimeout(()=>{stop();phase=4;finish()},900);
+   }else update();
+  },1300);
  };
 }
 
