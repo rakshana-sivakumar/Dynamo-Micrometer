@@ -69,7 +69,8 @@ canvas{
 <div id="hud">
  <div class="stat">Level: 5</div>
  <div class="stat">Phase: <span id="phaseNo">1</span>/4</div>
- <div class="stat">Gears: <span id="score">0</span></div>
+ <div class="stat">Gears: <span id="score">0</span>/4</div>
+ <div class="stat">Score: <span id="points">0</span></div>
 </div>
 
 <h2 id="title">Phase 1: Gear Collector</h2>
@@ -97,20 +98,22 @@ canvas{
   <div id="meterPointer"></div>
  </div>
  <p>Press STOP when the pointer reaches the yellow target line.</p>
- <button onclick="stopMeter()">STOP</button>
+ <button type="button" id="stopMeterBtn" onclick="stopMeter()">STOP</button>
+ <button type="button" id="retryMeterBtn" class="hidden" onclick="startMeter()">↻ Retry Measurement</button>
 </div>
 
 <div id="phase4" class="hidden">
  <div class="big" id="finalGear">⚙️</div>
  <p id="finalText">The dynamo is ready. Activate its three systems!</p>
- <button onclick="activate(0)">Activate Rotor</button>
- <button onclick="activate(1)">Connect Shaft</button>
- <button onclick="activate(2)">Power Dynamo</button>
+ <button type="button" id="actBtn0" onclick="activate(0)">Activate Rotor</button>
+ <button type="button" id="actBtn1" onclick="activate(1)">Connect Shaft</button>
+ <button type="button" id="actBtn2" onclick="activate(2)">Power Dynamo</button>
 </div>
 
-<div>
- <button id="nextBtn" class="hidden" onclick="nextPhase()">NEXT PHASE ➜</button>
- <button onclick="location.reload()">RESTART LEVEL</button>
+<div id="level5NavActions">
+ <button type="button" id="nextBtn" class="hidden" onclick="nextPhase()">NEXT PHASE ➜</button>
+ <button type="button" onclick="restartLevel5()">RESTART LEVEL</button>
+ <a class="dynamo-link-btn" href="dashboard.html">← Dashboard</a>
 </div>
 </div>
 
@@ -120,10 +123,13 @@ const canvas=document.getElementById("canvas");
 const ctx=canvas.getContext("2d");
 const message=document.getElementById("message");
 const scoreText=document.getElementById("score");
+const pointsText=document.getElementById("points");
 const phaseNo=document.getElementById("phaseNo");
 
 let phase=1;
 let score=0;
+let points=0;
+function addPoints(n){points+=n;if(pointsText)pointsText.textContent=points;}
 let keys={};
 let player={x:55,y:130};
 let gears=[
@@ -328,11 +334,17 @@ function startMatching(){
 }
 
 function startMeter(){
+ clearInterval(meterTimer);
  document.getElementById("title").textContent="Phase 3: Measurement Dash";
  document.getElementById("instruction").textContent="Stop the moving pointer as close as possible to the yellow target.";
  message.textContent="Watch the pointer and press STOP!";
+ document.getElementById("meterFill").style.width="0%";
+ document.getElementById("stopMeterBtn").disabled=false;
+ document.getElementById("retryMeterBtn").classList.add("hidden");
+ document.getElementById("nextBtn").classList.add("hidden");
  meterPosition=0;meterDirection=1;
  const pointer=document.getElementById("meterPointer");
+ pointer.style.left="0%";
  meterTimer=setInterval(()=>{
   meterPosition+=meterDirection*1.3;
   if(meterPosition>=95)meterDirection=-1;
@@ -344,13 +356,16 @@ function startMeter(){
 function stopMeter(){
  if(phase!==3)return;
  clearInterval(meterTimer);
+ document.getElementById("stopMeterBtn").disabled=true;
  const distance=Math.abs(meterPosition-65);
  if(distance<=9){
+  addPoints(150);
   message.textContent="Perfect measurement! Dynamo calibration successful.";
   document.getElementById("meterFill").style.width="100%";
   document.getElementById("nextBtn").classList.remove("hidden");
  }else{
-  message.textContent="Not quite! Press RESTART LEVEL to try again.";
+  message.textContent="Missed the yellow target (off by "+Math.round(distance)+"%). Click Retry Measurement!";
+  document.getElementById("retryMeterBtn").classList.remove("hidden");
  }
 }
 
@@ -361,6 +376,10 @@ function startFinal(){
  document.getElementById("finalGear").textContent="⚙️";
  document.getElementById("finalText").textContent="The dynamo is ready. Activate its three systems!";
  finalSteps=[false,false,false];
+ ["Activate Rotor","Connect Shaft","Power Dynamo"].forEach((label,i)=>{
+  const btn=document.getElementById("actBtn"+i);
+  if(btn){btn.disabled=false;btn.textContent=label;}
+ });
 }
 
 function activate(index){
@@ -370,19 +389,27 @@ function activate(index){
   return;
  }
  finalSteps[index]=true;
+ addPoints(75);
+ const btn=document.getElementById("actBtn"+index);
+ if(btn){btn.disabled=true;btn.textContent+=" ✓";}
  const names=["Rotor activated!","Shaft connected!","Dynamo powered!"];
  message.textContent=names[index];
  if(finalSteps.every(Boolean)){
+  addPoints(150);
   document.getElementById("finalGear").textContent="⚡";
   document.getElementById("finalText").textContent="MISSION COMPLETE!";
   message.textContent="Congratulations! You completed all 5 levels of Dynamo Adventure!";
-  document.getElementById("nextBtn").classList.remove("hidden");
-  document.getElementById("nextBtn").textContent="FINISH";
-  document.getElementById("nextBtn").onclick=()=>{
+  if(window.DynamoProgress){
+   window.DynamoProgress.saveLevelResult(5,points,4,true);
+  }
+  const nextBtn=document.getElementById("nextBtn");
+  nextBtn.classList.remove("hidden");
+  nextBtn.textContent="FINISH";
+  nextBtn.onclick=()=>{
    document.getElementById("title").textContent="🏆 LEVEL 5 COMPLETED!";
-   document.getElementById("instruction").textContent="You are now a Dynamo Engineering Champion!";
+   document.getElementById("instruction").textContent="You are now a Dynamo Engineering Champion! Final Score: "+points+" pts";
    document.getElementById("phase4").classList.add("hidden");
-   document.getElementById("nextBtn").classList.add("hidden");
+   nextBtn.classList.add("hidden");
    message.textContent="All four phases completed successfully!";
   };
  }
