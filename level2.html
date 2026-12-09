@@ -93,7 +93,7 @@ let animationId=null;
 function hud(){
  document.getElementById("score").textContent=score;
  document.getElementById("missions").textContent=missions;
- document.getElementById("phaseLabel").textContent=(phase+1)+" / 4";
+ document.getElementById("phaseLabel").textContent=phase>=4?"4 / 4 (Done)":(phase+1)+" / 4";
  for(let i=1;i<=4;i++)
  document.getElementById("tab"+i).classList.toggle("active",phase===i-1);
 }
@@ -533,7 +533,11 @@ function checkGenerator(){
 }
 
 function finish(){
+ cancelAnimationFrame(animationId);
  hud();
+ if(window.DynamoProgress){
+  window.DynamoProgress.saveLevelResult(2,score,missions,true);
+ }
  game.innerHTML=`
  <div class="result">
   <div style="font-size:75px">🏆</div>
@@ -541,8 +545,12 @@ function finish(){
   <h2>Mechanical Adventure Champion</h2>
   <p>You escaped the factory, built the gear machine, measured the shafts and activated the Dynamo Core.</p>
   <h1>${score} POINTS</h1>
-  <p>All 4 missions completed!</p>
-  <button onclick="location.reload()">PLAY AGAIN</button>
+  <p>All ${missions} / 4 missions completed!</p>
+  <div class="dynamo-action-row">
+   <a class="dynamo-link-btn primary" href="level3.html">Next: Level 3 ➜</a>
+   <button type="button" onclick="startGame()">PLAY AGAIN</button>
+   <a class="dynamo-link-btn" href="dashboard.html">← Dashboard</a>
+  </div>
  </div>`;
 }
 
