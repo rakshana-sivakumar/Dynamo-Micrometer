@@ -433,14 +433,15 @@ function scanner(){
 // PHASE 3: DEFECT DETECTIVE
 function detective(){
  let found=0;
+ const options=["Crack","Wear","Bend"];
  const defects=[
- {name:"Rotor",defect:"Crack",correct:1},
- {name:"Bearing",defect:"Wear",correct:2},
- {name:"Shaft",defect:"Bend",correct:0}
+ {name:"Rotor",defect:"Crack",correct:0,reason:"Surface cracks indicate a structural Crack defect."},
+ {name:"Bearing",defect:"Wear",correct:1,reason:"An uneven bearing surface is caused by mechanical Wear."},
+ {name:"Shaft",defect:"Bend",correct:2,reason:"Alignment error along the shaft axis indicates a Bend."}
  ];
  game.innerHTML=`
  <h2>Phase 3: Defect Detective</h2>
- <p>Examine the component and identify the defect shown in the inspection image.
+ <p>Examine the component and identify the defect shown in the inspection scan.
  Each component has a different fault.</p>
  <div class="grid" id="defectGrid"></div>
  <div class="feedback" id="defectFeedback">Find the defects in all three components.</div>`;
@@ -452,17 +453,21 @@ function detective(){
    <h3>${d.name}</h3>
    <div style="font-size:50px">${["⚙️","⭕","🔩"][i]}</div>
    <p>Inspection scan: <b>${d.defect==="Crack"?"Surface crack detected":d.defect==="Wear"?"Uneven bearing surface":"Shaft alignment error"}</b></p>
-   <button>Crack</button><button>Wear</button><button>Bend</button>
+   <button type="button">Crack</button><button type="button">Wear</button><button type="button">Bend</button>
    <p id="defect${i}">Awaiting diagnosis</p>`;
   const buttons=card.querySelectorAll("button");
   buttons.forEach((b,j)=>b.onclick=()=>{
    if(card.dataset.done)return;
    card.dataset.done="yes";
+   buttons.forEach(btn=>{btn.disabled=true;});
+   const statusEl=document.getElementById("defect"+i);
    if(j===d.correct){
     score+=75;
-    document.getElementById("defect"+i).textContent="✓ Correct diagnosis";
+    statusEl.style.color="#5ce8bd";
+    statusEl.textContent="✓ Correct ("+options[d.correct]+"): "+d.reason;
    }else{
-    document.getElementById("defect"+i).textContent="✗ Incorrect diagnosis";
+    statusEl.style.color="#fda4af";
+    statusEl.textContent="✗ Incorrect (Expected "+options[d.correct]+"): "+d.reason;
    }
    found++;inspected++;hud();
    if(found===3){
@@ -553,6 +558,9 @@ function master(){
 
 function finish(){
  stop();hud();
+ if(window.DynamoProgress){
+  window.DynamoProgress.saveLevelResult(4,score,4,true);
+ }
  game.innerHTML=`
  <div class="center" style="padding:35px">
  <div style="font-size:75px">🏆🔬</div>
@@ -561,7 +569,11 @@ function finish(){
  <p>You completed conveyor inspection, precision scanning,
  defect detection and the master quality challenge.</p>
  <h3>Chief Quality Inspector</h3>
- <button onclick="location.reload()">PLAY AGAIN</button>
+ <div class="dynamo-action-row">
+  <a class="dynamo-link-btn primary" href="level5.html">Next: Level 5 ➜</a>
+  <button type="button" onclick="phase=0;score=0;inspected=0;show()">PLAY AGAIN</button>
+  <a class="dynamo-link-btn" href="dashboard.html">← Dashboard</a>
+ </div>
  </div>`;
 }
 show();
