@@ -372,7 +372,7 @@ function conveyor() {
 
 // PHASE 2: PRECISION SCANNER
 function scanner(){
- let reading=0.20,scans=0;
+ let reading=0.20,scans=0,scanDone=false;
  const targets=[0.35,0.62,0.48];
  game.innerHTML=`
  <h2>Phase 2: Precision Scanner</h2>
@@ -384,9 +384,13 @@ function scanner(){
  <p>SCANNER READING</p>
  <div class="measure" id="reading">0.20 mm</div>
  <div class="meter"><span id="scanBar"></span></div>
- <button onclick="scannerAdjust(-0.01)">−</button>
- <button onclick="scannerAdjust(0.01)">+</button>
- <button onclick="scannerCheck()">SCAN COMPONENT</button>
+ <div>
+  <button type="button" onclick="scannerAdjust(-0.10)">−0.10</button>
+  <button type="button" onclick="scannerAdjust(-0.01)">−0.01</button>
+  <button type="button" onclick="scannerAdjust(0.01)">+0.01</button>
+  <button type="button" onclick="scannerAdjust(0.10)">+0.10</button>
+ </div>
+ <div style="margin-top:8px"><button type="button" id="scanBtn" onclick="scannerCheck()">SCAN COMPONENT</button></div>
  <div class="feedback" id="scanFeedback">Component 1 of 3</div>
  </div>`;
  function update(){
@@ -394,23 +398,33 @@ function scanner(){
   document.getElementById("scanBar").style.width=(reading*100)+"%";
  }
  window.scannerAdjust=(n)=>{
+  if(scanDone)return;
   reading=Math.max(0,Math.min(1,Math.round((reading+n)*100)/100));
   update();
  };
  window.scannerCheck=()=>{
-  if(Math.abs(reading-targets[scans])<0.001){
+  if(scanDone)return;
+  const fb=document.getElementById("scanFeedback");
+  const diff=targets[scans]-reading;
+  if(Math.abs(diff)<0.001){
    score+=75;inspected++;scans++;hud();
+   fb.style.color="#5ce8bd";
    if(scans===3){
-    document.getElementById("scanFeedback").textContent="All three components scanned successfully!";
+    scanDone=true;
+    const btn=document.getElementById("scanBtn");
+    if(btn)btn.disabled=true;
+    fb.textContent="All three components scanned successfully!";
     setTimeout(next,1300);
    }else{
     reading=0.20;
     document.getElementById("target").textContent=targets[scans].toFixed(2)+" mm";
-    document.getElementById("scanFeedback").textContent="Excellent! Next component: "+(scans+1);
+    fb.textContent="✓ Match! Next component: "+(scans+1)+" of 3";
     update();
    }
   }else{
-   document.getElementById("scanFeedback").textContent="Measurement mismatch. Adjust and scan again.";
+   fb.style.color="#fda4af";
+   const dir=diff>0?"Too low":"Too high";
+   fb.textContent=dir+" by "+Math.abs(diff).toFixed(2)+" mm. Adjust to "+targets[scans].toFixed(2)+" mm.";
   }
  };
  update();
